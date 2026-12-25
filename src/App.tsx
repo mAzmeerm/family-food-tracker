@@ -1,39 +1,84 @@
-import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import React, { lazy, Suspense, useLayoutEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { AuthProvider, useAuth } from './hooks/useAuth';
-import { Navbar } from './components/Navbar';
+import { RestaurantsProvider, useRestaurants } from './hooks/useRestaurants';
+import { useOnline } from './hooks/useOnline';
+import { BottomNav, TopNav } from './components/Navbar';
 import { Loading } from './components/Loading';
-
-// Pages
+import { Toast } from './components/Toast';
 import { Login } from './pages/Login';
 import { Home } from './pages/Home';
-import { FoodMap } from './pages/FoodMap';
-import { RestaurantDetails } from './pages/RestaurantDetails';
-import { AddRestaurant } from './pages/AddRestaurant';
-import { EditRestaurant } from './pages/EditRestaurant';
 
-const ProtectedLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+const FoodMap = lazy(() => import('./pages/FoodMap').then((m) => ({ default: m.FoodMap })));
+const Family = lazy(() => import('./pages/Family').then((m) => ({ default: m.Family })));
+const RestaurantDetails = lazy(() => import('./pages/RestaurantDetails').then((m) => ({ default: m.RestaurantDetails })));
+const AddRestaurant = lazy(() => import('./pages/RestaurantForm').then((m) => ({ default: m.AddRestaurant })));
+const EditRestaurant = lazy(() => import('./pages/RestaurantForm').then((m) => ({ default: m.EditRestaurant })));
+
+const LoadedPage: React.FC = () => {
+  const { loading, error, retry } = useRestaurants();
+
+  if (error === 'denied' || (error && loading)) {
+    return (
+      <div role="alert" className="mx-auto max-w-md px-4 py-24 text-center">
+        <h1 className="text-2xl font-bold">
+          {error === 'denied' ? 'This account can’t open the food journal' : 'Couldn’t load your places'}
+        </h1>
+        <p className="mt-2 mb-5 text-muted">
+          {error === 'denied'
+            ? 'Log out and sign in with the family account.'
+            : 'Your data is safe. Check your connection and try again.'}
+        </p>
+        <button type="button" onClick={retry} className="btn btn-primary">Retry</button>
+      </div>
+    );
+  }
+
+  return loading ? <Loading message="Loading your places…" /> : <Outlet />;
+};
+
+const ProtectedLayout: React.FC = () => {
   const { user, loading } = useAuth();
+  const online = useOnline();
   const location = useLocation();
+  const navigationType = useNavigationType();
 
-  if (loading) {
-    return <Loading message="Authenticating family journal..." fullScreen />;
-  }
+  // New pages start at the top; Back returns to where you were.
+  useLayoutEffect(() => {
+    if (navigationType !== 'POP') window.scrollTo(0, 0);
+  }, [location.pathname]);
 
-  if (!user) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
-  }
+  if (loading) return <Loading />;
+  if (!user) return <Navigate to="/login" state={{ from: location }} replace />;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F9FAFB]">
-      <Navbar />
-      <main className="flex-1 pb-16">
-        {children}
-      </main>
-      <footer className="py-6 text-center text-xs text-gray-400 border-t border-gray-200 bg-white">
-        <p>Family Food Tracker &bull; Personal Family Food Journal &bull; Built with React, Leaflet & Firebase</p>
-      </footer>
-    </div>
+    <RestaurantsProvider>
+      <div className="flex min-h-dvh flex-col">
+        <TopNav />
+        {!online && (
+          <p role="status" className="bg-ink px-4 py-2.5 text-center text-sm text-white">
+            You’re offline. You can still browse, but not save.
+          </p>
+        )}
+        <main className="flex flex-1 flex-col">
+          <Suspense fallback={<Loading />}>
+            <Routes>
+              <Route path="/family" element={<Family />} />
+              <Route element={<LoadedPage />}>
+                <Route index element={<Home />} />
+                <Route path="/map" element={<FoodMap />} />
+                <Route path="/restaurant/:id" element={<RestaurantDetails />} />
+                <Route path="/add-restaurant" element={<AddRestaurant />} />
+                <Route path="/edit-restaurant/:id" element={<EditRestaurant />} />
+              </Route>
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
+        </main>
+        <BottomNav />
+      </div>
+      <Toast />
+    </RestaurantsProvider>
   );
 };
 
@@ -42,53 +87,8 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
-          {/* Public Authentication Route */}
           <Route path="/login" element={<Login />} />
-
-          {/* Protected Routes */}
-          <Route
-            path="/"
-            element={
-              <ProtectedLayout>
-                <Home />
-              </ProtectedLayout>
-            }
-          />
-          <Route
-            path="/map"
-            element={
-              <ProtectedLayout>
-                <FoodMap />
-              </ProtectedLayout>
-            }
-          />
-          <Route
-            path="/restaurant/:id"
-            element={
-              <ProtectedLayout>
-                <RestaurantDetails />
-              </ProtectedLayout>
-            }
-          />
-          <Route
-            path="/add-restaurant"
-            element={
-              <ProtectedLayout>
-                <AddRestaurant />
-              </ProtectedLayout>
-            }
-          />
-          <Route
-            path="/edit-restaurant/:id"
-            element={
-              <ProtectedLayout>
-                <EditRestaurant />
-              </ProtectedLayout>
-            }
-          />
-
-          {/* Catch-all fallback */}
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="/*" element={<ProtectedLayout />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>

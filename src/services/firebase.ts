@@ -1,6 +1,12 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+import { browserLocalPersistence, indexedDBLocalPersistence, initializeAuth } from 'firebase/auth';
+import {
+  clearIndexedDbPersistence,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  terminate,
+} from 'firebase/firestore';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -23,16 +29,21 @@ if (missingConfig.length > 0) {
 
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 
-export const auth = getAuth(app);
-export const googleProvider = new GoogleAuthProvider();
+// initializeAuth instead of getAuth: leaves out the popup sign-in code, which loads Google scripts.
+export const auth = initializeAuth(app, {
+  persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+});
 
 // Use the default Firestore database for a normal Firebase project.
 // If you intentionally created a named database, set VITE_FIREBASE_FIRESTORE_DATABASE_ID.
-const databaseId = import.meta.env.VITE_FIREBASE_FIRESTORE_DATABASE_ID || '(default)';
+export const db = initializeFirestore(
+  app,
+  { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) },
+  import.meta.env.VITE_FIREBASE_FIRESTORE_DATABASE_ID || '(default)'
+);
 
-export const db =
-  databaseId === '(default)'
-    ? getFirestore(app)
-    : getFirestore(app, databaseId);
-
-export default app;
+/** Removes the family's data from this device. Firestore is unusable afterwards, so reload the page. */
+export const clearLocalData = async (): Promise<void> => {
+  await terminate(db);
+  await clearIndexedDbPersistence(db);
+};

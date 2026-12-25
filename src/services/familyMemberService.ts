@@ -1,45 +1,39 @@
 import {
   collection,
   doc,
-  getDocs,
   addDoc,
   deleteDoc,
   serverTimestamp,
   query,
-  orderBy
+  orderBy,
+  onSnapshot,
+  FirestoreError
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { FamilyMember } from '../types';
 
 const COLLECTION_NAME = 'family_members';
 
-const DEFAULT_MEMBERS = ['Abang Amin', 'Aiman', 'Mak', 'Bapak'];
+const DEFAULT_MEMBERS = ['Ayah', 'Ibu', 'Kakak', 'Adik'];
 
-export const getFamilyMembers = async (): Promise<FamilyMember[]> => {
-  try {
-    const q = query(collection(db, COLLECTION_NAME), orderBy('name', 'asc'));
-    const querySnapshot = await getDocs(q);
-    const members: FamilyMember[] = [];
-    
-    querySnapshot.forEach((docSnap) => {
-      const data = docSnap.data();
-      members.push({
-        id: docSnap.id,
-        name: data.name,
-        createdAt: data.createdAt,
-      });
-    });
-
-    // If empty, auto-seed default members for the family
-    if (members.length === 0) {
-      return await seedDefaultFamilyMembers();
-    }
-
-    return members;
-  } catch (error) {
-    console.error('Error fetching family members:', error);
-    throw error;
-  }
+/** Adds the default names once, when the server confirms the list is empty (not when we are offline). */
+export const subscribeToFamilyMembers = (
+  onData: (members: FamilyMember[]) => void,
+  onError: (error: FirestoreError) => void
+) => {
+  let seeding = false;
+  return onSnapshot(
+    query(collection(db, COLLECTION_NAME), orderBy('name', 'asc')),
+    { includeMetadataChanges: true },
+    (snapshot) => {
+      if (snapshot.empty && !snapshot.metadata.fromCache && !seeding) {
+        seeding = true;
+        seedDefaultFamilyMembers();
+      }
+      onData(snapshot.docs.map((docSnap) => ({ id: docSnap.id, name: docSnap.data().name })));
+    },
+    onError
+  );
 };
 
 export const addFamilyMember = async (name: string): Promise<FamilyMember> => {
@@ -73,19 +67,10 @@ export const deleteFamilyMember = async (id: string): Promise<void> => {
   }
 };
 
-export const seedDefaultFamilyMembers = async (): Promise<FamilyMember[]> => {
+const seedDefaultFamilyMembers = async (): Promise<void> => {
   try {
-    const seeded: FamilyMember[] = [];
-    for (const name of DEFAULT_MEMBERS) {
-      const docRef = await addDoc(collection(db, COLLECTION_NAME), {
-        name,
-        createdAt: serverTimestamp(),
-      });
-      seeded.push({ id: docRef.id, name });
-    }
-    return seeded;
+    for (const name of DEFAULT_MEMBERS) await addFamilyMember(name);
   } catch (error) {
     console.error('Error seeding family members:', error);
-    return DEFAULT_MEMBERS.map((name, index) => ({ id: `default-${index}`, name }));
   }
 };

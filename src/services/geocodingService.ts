@@ -1,3 +1,5 @@
+import { LocationCoordinates } from "../types";
+
 export interface ReverseGeocodeResult {
   address: string;
   city?: string;
@@ -64,118 +66,101 @@ export const reverseGeocode = async (
     return null;
   }
 };
-export const searchAddress = async (
+
+export interface PlaceSuggestion extends LocationCoordinates {
+  name: string;
+  address: string;
+  /** False for streets and areas, whose name is not a restaurant name. */
+  isPlace: boolean;
+}
+
+const PLACE_TYPES = ["amenity", "shop", "tourism"];
+
+/** Suggestions from Photon (OpenStreetMap data, no key). Throws when the service cannot be reached. */
+export const searchPlaces = async (
   query: string,
-): Promise<
-  (ReverseGeocodeResult & {
-    latitude: number;
-    longitude: number;
-  }) | null
-> => {
-  try {
-    const apiKey = import.meta.env.VITE_GEOAPIFY_API_KEY;
-
-    if (!apiKey) {
-      console.error("Geoapify API key is missing.");
-      return null;
-    }
-
-    const url =
-      `https://api.geoapify.com/v1/geocode/search` +
-      `?text=${encodeURIComponent(query)}` +
-      `&format=json` +
-      `&limit=5` +
-      `&lang=en` +
-      `&filter=countrycode:my` +
-      `&apiKey=${encodeURIComponent(apiKey)}`;
-
-    const response = await fetch(url, {
-      method: "GET",
-      headers: {
-        Accept: "application/json",
-      },
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-
-      console.error(
-        "Geoapify search failed:",
-        response.status,
-        errorText,
-      );
-
-      throw new Error(
-        `Geoapify search failed with status: ${response.status}`,
-      );
-    }
-
-    const data = await response.json();
-
-    console.log("Geoapify search results:", data);
-
-    if (!Array.isArray(data.results) || data.results.length === 0) {
-      console.warn("Geoapify returned no results for:", query);
-      return null;
-    }
-
-    const result = data.results[0];
-
-    const latitude = Number(result.lat);
-    const longitude = Number(result.lon);
-
-    if (
-      !Number.isFinite(latitude) ||
-      !Number.isFinite(longitude)
-    ) {
-      console.warn("Geoapify returned invalid coordinates:", result);
-      return null;
-    }
-
-    const road =
-      result.street ||
-      "";
-
-    const city =
-      result.city ||
-      result.town ||
-      result.village ||
-      "";
-
-    const state =
-      result.state ||
-      "";
-
-    const country =
-      result.country ||
-      "";
-
-    const address =
-      result.formatted ||
-      [
-        result.name,
-        result.housenumber,
-        result.street,
-        result.postcode,
-        city,
-        state,
-        country,
-      ]
-        .filter(Boolean)
-        .join(", ") ||
-      query;
-
-    return {
-      latitude,
-      longitude,
-      address,
-      city,
-      state,
-      road,
-      country,
-    };
-  } catch (error) {
-    console.error("Geoapify address search error:", error);
-    return null;
+  near: LocationCoordinates,
+  signal: AbortSignal,
+): Promise<PlaceSuggestion[]> => {
+  const params = new URLSearchParams({
+    q: query,
+    limit: "15",
+    lat: String(near.latitude),
+    lon: String(near.longitude),
+    bbox: "99.5,0.8,119.4,7.5", // Malaysia
+  });
+  // When Photon refuses a visitor it can also leave the request hanging.
+  const response = await Promise.race([
+    fetch(`https://photon.komoot.io/api/?${params}`, { signal }),
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error("Place search timed out")), 5000),
+    ),
+  ]);
+  if (!response.ok) {
+    throw new Error(`Place search failed with status: ${response.status}`);
   }
+
+  const data = await response.json();
+  return (data.features as any[])
+    .filter(({ properties }) => properties.countrycode === "MY")
+    .slice(0, 5)
+    .map(({ properties: p, geometry }) => {
+      const street = [p.housenumber, p.street].filter(Boolean).join(" ");
+      const name = p.name || street;
+      const parts = [street, p.district, p.city, p.state].filter(
+        (part) => part && part !== name,
+      );
+      const isPlace = PLACE_TYPES.includes(p.osm_key);
+      return {
+        name,
+        address: [...new Set(isPlace ? parts : [name, ...parts])].join(", "),
+        isPlace,
+        latitude: geometry.coordinates[1],
+        longitude: geometry.coordinates[0],
+      };
+    });
+};
+
+/**
+ * Backup search for when Photon is unavailable. Only call this when the person presses Search:
+ * Nominatim's usage policy forbids searching as they type.
+ */
+export const searchPlacesOnce = async (
+  query: string,
+  near: LocationCoordinates,
+  signal: AbortSignal,
+): Promise<PlaceSuggestion[]> => {
+  const { latitude: lat, longitude: lon } = near;
+  const params = new URLSearchParams({
+    q: query,
+    format: "jsonv2",
+    addressdetails: "1",
+    limit: "5",
+    countrycodes: "my",
+    viewbox: [lon - 0.5, lat - 0.5, lon + 0.5, lat + 0.5].join(","), // prefer nearby
+  });
+  const response = await fetch(
+    `https://nominatim.openstreetmap.org/search?${params}`,
+    { signal },
+  );
+  if (!response.ok) {
+    throw new Error(`Backup search failed with status: ${response.status}`);
+  }
+
+  return ((await response.json()) as any[]).map((place) => {
+    const a = place.address ?? {};
+    const street = [a.house_number, a.road].filter(Boolean).join(" ");
+    const name = place.name || street || place.display_name.split(",")[0];
+    const parts = [street, a.suburb, a.city || a.town || a.village, a.state].filter(
+      (part) => part && part !== name,
+    );
+    const isPlace = PLACE_TYPES.includes(place.category);
+    return {
+      name,
+      address: [...new Set(isPlace ? parts : [name, ...parts])].join(", "),
+      isPlace,
+      latitude: Number(place.lat),
+      longitude: Number(place.lon),
+    };
+  });
 };

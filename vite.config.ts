@@ -12,12 +12,14 @@ export default defineConfig(() => {
 
       VitePWA({
         registerType: "autoUpdate",
+        // The street map engine is large and useless offline. Load it only when a map is opened.
+        workbox: { globIgnores: ["**/streetLayer-*"] },
 
         manifest: {
           name: "Family Food Tracker",
           short_name: "Family Food",
           description: "Private family food journal and restaurant tracker",
-          theme_color: "#f97316",
+          theme_color: "#c23a05",
           background_color: "#ffffff",
           display: "standalone",
           start_url: "/",

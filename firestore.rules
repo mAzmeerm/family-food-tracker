@@ -1,62 +1,67 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Helper to check authentication
-    function isAuthenticated() {
-      return request.auth != null;
+
+    // Only the shared family login may touch any data. Being signed in is not enough:
+    // anyone can create an account with the public web API key if sign-up is enabled.
+    // Find it in Firebase Console > Authentication > Users > "User UID".
+    function isFamily() {
+      return request.auth != null && request.auth.uid in [
+        'UF0QN0OBYmWB9Q9iICZSE0gL5Jm2'
+      ];
     }
 
-    // Helper functions for validating Restaurant data
+    function isText(value, max) {
+      return value is string && value.size() > 0 && value.size() <= max;
+    }
+
+    function isOptionalText(value, max) {
+      return value == null || (value is string && value.size() <= max);
+    }
+
+    function onlyTouches(fields) {
+      // On update, only changed fields are checked, so older records stay editable.
+      return resource == null
+        ? request.resource.data.keys().hasOnly(fields)
+        : request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
     function isValidRestaurant(data) {
-      return data.name is string && data.name.size() > 0 &&
-             data.latitude is number &&
-             data.longitude is number &&
-             (data.address == null || data.address is string) &&
-             (data.imageUrl == null || data.imageUrl is string);
+      return onlyTouches(['name', 'latitude', 'longitude', 'address', 'imageUrl', 'photos', 'createdAt', 'updatedAt']) &&
+             isText(data.name, 200) &&
+             data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+             data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
+             isOptionalText(data.get('address', null), 1000) &&
+             isOptionalText(data.get('imageUrl', null), 2000) &&
+             data.get('photos', []) is list && data.get('photos', []).size() <= 12;
     }
 
-    // Helper functions for validating Review data
     function isValidReview(data) {
-      return data.restaurantId is string && data.restaurantId.size() > 0 &&
-             data.memberId is string && data.memberId.size() > 0 &&
-             data.memberName is string && data.memberName.size() > 0 &&
+      return onlyTouches(['restaurantId', 'memberId', 'memberName', 'rating', 'feedback', 'createdAt', 'updatedAt']) &&
+             isText(data.restaurantId, 200) &&
+             isText(data.memberId, 200) &&
+             isText(data.memberName, 200) &&
              data.rating is number && data.rating >= 1 && data.rating <= 5 &&
-             data.feedback is string;
+             data.feedback is string && data.feedback.size() <= 5000;
     }
 
-    // Helper functions for validating Family Member data
     function isValidFamilyMember(data) {
-      return data.name is string && data.name.size() > 0;
+      return onlyTouches(['name', 'createdAt']) && isText(data.name, 200);
     }
 
-    // Restaurants collection
     match /restaurants/{restaurantId} {
-      allow read: if isAuthenticated();
-      allow create: if isAuthenticated() && isValidRestaurant(request.resource.data);
-      allow update: if isAuthenticated() && isValidRestaurant(request.resource.data);
-      allow delete: if isAuthenticated();
+      allow read, delete: if isFamily();
+      allow create, update: if isFamily() && isValidRestaurant(request.resource.data);
     }
 
-    // Reviews collection
     match /reviews/{reviewId} {
-      allow read: if isAuthenticated();
-      allow create: if isAuthenticated() && isValidReview(request.resource.data);
-      allow update: if isAuthenticated() && isValidReview(request.resource.data);
-      allow delete: if isAuthenticated();
+      allow read, delete: if isFamily();
+      allow create, update: if isFamily() && isValidReview(request.resource.data);
     }
 
-    // Family Members collection
     match /family_members/{memberId} {
-      allow read: if isAuthenticated();
-      allow create: if isAuthenticated() && isValidFamilyMember(request.resource.data);
-      allow update: if isAuthenticated() && isValidFamilyMember(request.resource.data);
-      allow delete: if isAuthenticated();
-    }
-
-    // Optional Visits collection if used
-    match /visits/{visitId} {
-      allow read, write: if isAuthenticated();
+      allow read, delete: if isFamily();
+      allow create, update: if isFamily() && isValidFamilyMember(request.resource.data);
     }
   }
 }

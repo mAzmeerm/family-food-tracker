@@ -1,177 +1,78 @@
 import React, { useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
 import L from 'leaflet';
 import { Restaurant } from '../types';
+import { createMap, pinIcon } from './leafletMap';
 
 interface RestaurantMapProps {
   restaurants: Restaurant[];
-  selectedRestaurantId?: string | null;
-  height?: string;
-  zoom?: number;
-  center?: [number, number];
+  selectedId?: string | null;
+  onSelect?: (id: string) => void;
+  className?: string;
 }
 
-const createRestaurantPin = (hasRating: boolean, rating?: number | null) => {
-  const ratingBadge = hasRating && rating ? rating.toFixed(1) : '🍴';
-  
-  return L.divIcon({
-    className: 'custom-food-marker',
-    html: `
-      <div style="
-        background: #f97316;
-        width: 38px;
-        height: 38px;
-        border-radius: 50% 50% 50% 0;
-        transform: rotate(-45deg);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        box-shadow: 0 6px 14px rgba(249, 115, 22, 0.4);
-        border: 2.5px solid white;
-        cursor: pointer;
-      ">
-        <div style="transform: rotate(45deg); color: white; font-weight: 700; font-size: 11px; line-height: 1; display: flex; align-items: center; justify-content: center;">
-          ${ratingBadge}
-        </div>
-      </div>
-    `,
-    iconSize: [38, 38],
-    iconAnchor: [19, 38],
-    popupAnchor: [0, -38],
-  });
-};
+const MALAYSIA: L.LatLngTuple = [3.139, 101.6869];
 
-export const RestaurantMap: React.FC<RestaurantMapProps> = ({
-  restaurants,
-  selectedRestaurantId,
-  height = '500px',
-  zoom,
-  center,
-}) => {
-  const navigate = useNavigate();
-  const mapContainerRef = useRef<HTMLDivElement | null>(null);
-  const mapInstanceRef = useRef<L.Map | null>(null);
-  const markersLayerRef = useRef<L.LayerGroup | null>(null);
+export const RestaurantMap: React.FC<RestaurantMapProps> = ({ restaurants, selectedId, onSelect, className = '' }) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const pinsRef = useRef<L.LayerGroup | null>(null);
+  const onSelectRef = useRef(onSelect);
+  onSelectRef.current = onSelect;
+  const embedded = !onSelect;
 
   useEffect(() => {
-    if (!mapContainerRef.current) return;
-
-    if (!mapInstanceRef.current) {
-      // Default initial center (Malaysia or first restaurant)
-      const initialLat = center ? center[0] : (restaurants.length > 0 ? restaurants[0].latitude : 3.1390);
-      const initialLng = center ? center[1] : (restaurants.length > 0 ? restaurants[0].longitude : 101.6869);
-
-      const map = L.map(mapContainerRef.current, {
-        center: [initialLat, initialLng],
-        zoom: zoom || 13,
-        zoomControl: true,
-      });
-
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-        maxZoom: 19,
-      }).addTo(map);
-
-      const markersLayer = L.layerGroup().addTo(map);
-      markersLayerRef.current = markersLayer;
-      mapInstanceRef.current = map;
+    const map = createMap(containerRef.current!, MALAYSIA, 13);
+    if (embedded) {
+      // Inside a scrolling page the map must not swallow the scroll.
+      map.scrollWheelZoom.disable();
+      if (L.Browser.mobile) map.dragging.disable();
     }
-
+    mapRef.current = map;
+    pinsRef.current = L.layerGroup().addTo(map);
     return () => {
-      if (mapInstanceRef.current) {
-        mapInstanceRef.current.remove();
-        mapInstanceRef.current = null;
-      }
+      map.remove();
+      mapRef.current = null;
     };
-  }, []);
+  }, [embedded]);
 
-  // Update markers when restaurants change
+  const placed = restaurants.filter((r) => Number.isFinite(r.latitude) && Number.isFinite(r.longitude));
+
   useEffect(() => {
-    const map = mapInstanceRef.current;
-    const markersLayer = markersLayerRef.current;
-    if (!map || !markersLayer) return;
-
-    markersLayer.clearLayers();
-
-    if (restaurants.length === 0) return;
-
-    const bounds = L.latLngBounds([]);
-
-    restaurants.forEach((restaurant) => {
-      if (isNaN(restaurant.latitude) || isNaN(restaurant.longitude)) return;
-
-      const latLng = L.latLng(restaurant.latitude, restaurant.longitude);
-      bounds.extend(latLng);
-
-      const hasRating = restaurant.averageRating !== null && restaurant.averageRating !== undefined;
-      const marker = L.marker(latLng, {
-        icon: createRestaurantPin(hasRating, restaurant.averageRating),
-      });
-
-      // Custom Leaflet Popup HTML
-      const popupDiv = document.createElement('div');
-      popupDiv.className = 'p-4 max-w-[260px] text-gray-800 font-sans';
-      
-      const ratingHtml = hasRating
-        ? `<div style="display:flex; align-items:center; gap:4px; font-weight:700; color:#f97316; font-size:13px; margin-top:2px;">
-            <span>⭐ ${restaurant.averageRating?.toFixed(1)} / 5</span>
-            <span style="font-size:11px; color:#6b7280; font-weight:500;">(${restaurant.reviewCount || 0} reviews)</span>
-          </div>`
-        : `<div style="font-size:11px; color:#9ca3af; margin-top:2px;">No reviews yet</div>`;
-
-      const addressHtml = restaurant.address
-        ? `<p style="font-size:11px; color:#4b5563; margin-top:6px; line-height:1.3; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;">📍 ${restaurant.address}</p>`
-        : '';
-
-      popupDiv.innerHTML = `
-        <h4 style="font-size:15px; font-weight:700; color:#111827; margin:0 0 2px 0;">
-          ${restaurant.name}
-        </h4>
-        ${ratingHtml}
-        ${addressHtml}
-        <div style="margin-top:10px; padding-top:8px; border-top:1px solid #f3f4f6; display:flex; justify-content:flex-end;">
-          <button 
-            id="popup-details-btn-${restaurant.id}"
-            style="background:#f97316; color:white; border:none; padding:6px 12px; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer;"
-          >
-            View Details →
-          </button>
-        </div>
-      `;
-
-      // Attach button click event
-      const detailsBtn = popupDiv.querySelector(`#popup-details-btn-${restaurant.id}`);
-      if (detailsBtn) {
-        detailsBtn.addEventListener('click', () => {
-          navigate(`/restaurant/${restaurant.id}`);
-        });
-      }
-
-      marker.bindPopup(popupDiv);
-      markersLayer.addLayer(marker);
-
-      if (selectedRestaurantId && restaurant.id === selectedRestaurantId) {
-        marker.openPopup();
-      }
-    });
-
-    if (bounds.isValid()) {
-      if (restaurants.length === 1) {
-        map.setView(bounds.getCenter(), zoom || 15);
-      } else {
-        map.fitBounds(bounds, { padding: [50, 50], maxZoom: 16 });
-      }
+    const pins = pinsRef.current!;
+    pins.clearLayers();
+    for (const place of placed) {
+      const selected = place.id === selectedId;
+      L.marker([place.latitude, place.longitude], {
+        icon: pinIcon(place.averageRating, selected),
+        // Leaflet sets these as plain attributes, never as HTML.
+        title: place.name,
+        alt: place.name,
+        interactive: !embedded,
+        keyboard: !embedded,
+        zIndexOffset: selected ? 1000 : 0,
+      })
+        .on('click', () => onSelectRef.current?.(place.id))
+        .addTo(pins);
     }
-  }, [restaurants, selectedRestaurantId, zoom, navigate]);
+  }, [restaurants, selectedId, embedded]);
 
-  return (
-    <div className="relative w-full rounded-2xl overflow-hidden border border-stone-200 shadow-xs bg-stone-100">
-      <div
-        ref={mapContainerRef}
-        id="restaurant-map-canvas"
-        style={{ height }}
-        className="w-full z-0"
-      />
-    </div>
-  );
+  // Move the view only when the places or the selection change, not on every live update.
+  const viewKey = placed.map((r) => `${r.id}:${r.latitude},${r.longitude}`).sort().join('|');
+  useEffect(() => {
+    const map = mapRef.current!;
+    const selected = placed.find((r) => r.id === selectedId);
+    if (selected) {
+      map.setView([selected.latitude, selected.longitude], Math.max(map.getZoom(), 17));
+    } else if (placed.length === 1) {
+      map.setView([placed[0].latitude, placed[0].longitude], 17);
+    } else if (placed.length) {
+      map.fitBounds(L.latLngBounds(placed.map((r) => [r.latitude, r.longitude])), {
+        paddingTopLeft: [40, 70],
+        paddingBottomRight: [40, 30],
+        maxZoom: 16,
+      });
+    }
+  }, [viewKey, selectedId, embedded]);
+
+  return <div ref={containerRef} className={className} role="region" aria-label="Map" />;
 };

@@ -37,6 +37,7 @@ export const useGeolocation = () => {
           const coords: LocationCoordinates = {
             latitude: position.coords.latitude,
             longitude: position.coords.longitude,
+            accuracy: position.coords.accuracy,
           };
           setState({
             coordinates: coords,
@@ -76,7 +77,7 @@ export const useGeolocation = () => {
         {
           enableHighAccuracy: true,
           timeout: 10000,
-          maximumAge: 30000,
+          maximumAge: 0,
         }
       );
     });

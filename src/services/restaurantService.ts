@@ -1,108 +1,50 @@
 import {
   collection,
   doc,
-  getDoc,
   getDocs,
   addDoc,
   updateDoc,
   deleteDoc,
   query,
   where,
+  onSnapshot,
   serverTimestamp,
   writeBatch,
+  FirestoreError,
 } from "firebase/firestore";
 import { db } from "./firebase";
 import { Restaurant } from "../types";
-import { getAllReviews, calculateAverageRating } from "./reviewService";
 
 const COLLECTION_NAME = "restaurants";
 
-export const getRestaurants = async (): Promise<Restaurant[]> => {
-  try {
-    const querySnapshot = await getDocs(collection(db, COLLECTION_NAME));
-    const allReviews = await getAllReviews().catch(() => []);
-
-    // Map reviews by restaurantId
-    const reviewsByRestaurant: Record<string, { rating: number }[]> = {};
-    allReviews.forEach((review) => {
-      if (!reviewsByRestaurant[review.restaurantId]) {
-        reviewsByRestaurant[review.restaurantId] = [];
-      }
-      reviewsByRestaurant[review.restaurantId].push({ rating: review.rating });
-    });
-
-    const restaurants: Restaurant[] = [];
-
-    querySnapshot.forEach((docSnap) => {
-      const data = docSnap.data();
-      const restaurantReviews = reviewsByRestaurant[docSnap.id] || [];
-      const { average, count } = calculateAverageRating(restaurantReviews);
-
-      restaurants.push({
-        id: docSnap.id,
-        name: data.name || "Unnamed Restaurant",
-        latitude: Number(data.latitude),
-        longitude: Number(data.longitude),
-        address: data.address || null,
-        imageUrl: data.imageUrl || null,
-        photos: Array.isArray(data.photos) ? data.photos : [],
-        createdAt: data.createdAt,
-        updatedAt: data.updatedAt,
-        averageRating: average,
-        reviewCount: count,
-      });
-    });
-
-    // Default sort by newest
-    restaurants.sort((a, b) => {
-      const timeA = a.createdAt?.toMillis
-        ? a.createdAt.toMillis()
-        : a.createdAt?.seconds
-          ? a.createdAt.seconds * 1000
-          : 0;
-      const timeB = b.createdAt?.toMillis
-        ? b.createdAt.toMillis()
-        : b.createdAt?.seconds
-          ? b.createdAt.seconds * 1000
-          : 0;
-      return timeB - timeA;
-    });
-
-    return restaurants;
-  } catch (error) {
-    console.error("Error fetching restaurants:", error);
-    throw error;
-  }
-};
-
-export const getRestaurantById = async (
-  id: string,
-): Promise<Restaurant | null> => {
-  try {
-    const docRef = doc(db, COLLECTION_NAME, id);
-    const docSnap = await getDoc(docRef);
-
-    if (!docSnap.exists()) {
-      return null;
-    }
-
-    const data = docSnap.data();
-    return {
-      id: docSnap.id,
-      name: data.name,
-      latitude: Number(data.latitude),
-      longitude: Number(data.longitude),
-      address: data.address || null,
-      imageUrl: data.imageUrl || null,
-      photos: Array.isArray(data.photos) ? data.photos : [],
-      createdAt: data.createdAt,
-      updatedAt: data.updatedAt,
-    };
-  } catch (error) {
-    console.error(`Error fetching restaurant with id ${id}:`, error);
-    throw error;
-  }
-};
+/** `fromServer` is false when Firestore has only this device's saved copy to go on. */
+export const subscribeToRestaurants = (
+  onData: (restaurants: Restaurant[], fromServer: boolean) => void,
+  onError: (error: FirestoreError) => void,
+) =>
+  onSnapshot(
+    collection(db, COLLECTION_NAME),
+    { includeMetadataChanges: true },
+    (snapshot) =>
+      onData(
+        snapshot.docs.map((docSnap) => {
+          const data = docSnap.data({ serverTimestamps: "estimate" });
+          return {
+            id: docSnap.id,
+            name: data.name || "Unnamed Restaurant",
+            latitude: Number(data.latitude),
+            longitude: Number(data.longitude),
+            address: data.address || null,
+            imageUrl: data.imageUrl || null,
+            photos: Array.isArray(data.photos) ? data.photos : [],
+            createdAt: data.createdAt,
+            updatedAt: data.updatedAt,
+          };
+        }),
+        !snapshot.metadata.fromCache,
+      ),
+    onError,
+  );
 
 export const addRestaurant = async (
   restaurantData: Omit<
