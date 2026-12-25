@@ -1,3 +1,5 @@
+import { LocationCoordinates } from "../types";
+
 export interface ReverseGeocodeResult {
   address: string;
   city?: string;
@@ -64,118 +66,51 @@ export const reverseGeocode = async (
     return null;
   }
 };
-export const searchAddress = async (
+
+export interface PlaceSuggestion extends LocationCoordinates {
+  name: string;
+  address: string;
+  /** False for streets and areas, whose name is not a restaurant name. */
+  isPlace: boolean;
+}
+
+/** Suggestions from Photon (OpenStreetMap data, no key). Throws when the service cannot be reached. */
+export const searchPlaces = async (
   query: string,
-): Promise<
-  (ReverseGeocodeResult & {
-    latitude: number;
-    longitude: number;
-  }) | null
-> => {
-  try {
-    const apiKey = import.meta.env.VITE_GEOAPIFY_API_KEY;
-
-    if (!apiKey) {
-      console.error("Geoapify API key is missing.");
-      return null;
-    }
-
-    const url =
-      `https://api.geoapify.com/v1/geocode/search` +
-      `?text=${encodeURIComponent(query)}` +
-      `&format=json` +
-      `&limit=5` +
-      `&lang=en` +
-      `&filter=countrycode:my` +
-      `&apiKey=${encodeURIComponent(apiKey)}`;
-
-    const response = await fetch(url, {
-      method: "GET",
-      headers: {
-        Accept: "application/json",
-      },
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-
-      console.error(
-        "Geoapify search failed:",
-        response.status,
-        errorText,
-      );
-
-      throw new Error(
-        `Geoapify search failed with status: ${response.status}`,
-      );
-    }
-
-    const data = await response.json();
-
-    console.log("Geoapify search results:", data);
-
-    if (!Array.isArray(data.results) || data.results.length === 0) {
-      console.warn("Geoapify returned no results for:", query);
-      return null;
-    }
-
-    const result = data.results[0];
-
-    const latitude = Number(result.lat);
-    const longitude = Number(result.lon);
-
-    if (
-      !Number.isFinite(latitude) ||
-      !Number.isFinite(longitude)
-    ) {
-      console.warn("Geoapify returned invalid coordinates:", result);
-      return null;
-    }
-
-    const road =
-      result.street ||
-      "";
-
-    const city =
-      result.city ||
-      result.town ||
-      result.village ||
-      "";
-
-    const state =
-      result.state ||
-      "";
-
-    const country =
-      result.country ||
-      "";
-
-    const address =
-      result.formatted ||
-      [
-        result.name,
-        result.housenumber,
-        result.street,
-        result.postcode,
-        city,
-        state,
-        country,
-      ]
-        .filter(Boolean)
-        .join(", ") ||
-      query;
-
-    return {
-      latitude,
-      longitude,
-      address,
-      city,
-      state,
-      road,
-      country,
-    };
-  } catch (error) {
-    console.error("Geoapify address search error:", error);
-    return null;
+  near: LocationCoordinates,
+  signal: AbortSignal,
+): Promise<PlaceSuggestion[]> => {
+  const params = new URLSearchParams({
+    q: query,
+    limit: "15",
+    lat: String(near.latitude),
+    lon: String(near.longitude),
+    bbox: "99.5,0.8,119.4,7.5", // Malaysia
+  });
+  const response = await fetch(`https://photon.komoot.io/api/?${params}`, {
+    signal,
+  });
+  if (!response.ok) {
+    throw new Error(`Place search failed with status: ${response.status}`);
   }
+
+  const data = await response.json();
+  return (data.features as any[])
+    .filter(({ properties }) => properties.countrycode === "MY")
+    .slice(0, 5)
+    .map(({ properties: p, geometry }) => {
+      const street = [p.housenumber, p.street].filter(Boolean).join(" ");
+      const name = p.name || street;
+      const parts = [street, p.district, p.city, p.state].filter(
+        (part) => part && part !== name,
+      );
+      const isPlace = ["amenity", "shop", "tourism"].includes(p.osm_key);
+      return {
+        name,
+        address: [...new Set(isPlace ? parts : [name, ...parts])].join(", "),
+        isPlace,
+        latitude: geometry.coordinates[1],
+        longitude: geometry.coordinates[0],
+      };
+    });
 };

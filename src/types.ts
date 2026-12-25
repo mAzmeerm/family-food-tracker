@@ -33,19 +33,11 @@ export interface Review {
   updatedAt?: any;
 }
 
-export type SortOption =
-  | "newest"
-  | "oldest"
-  | "highest_rating"
-  | "lowest_rating"
-  | "name";
+export type SortOption = "newest" | "highest_rating" | "name";
 
 export interface LocationCoordinates {
   latitude: number;
   longitude: number;
-}
-
-export interface GeocodeResult {
-  displayName: string;
-  addressDetails?: Record<string, string>;
+  /** GPS accuracy in metres, when known. */
+  accuracy?: number;
 }

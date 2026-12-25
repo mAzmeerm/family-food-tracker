@@ -1,151 +1,89 @@
-import React, { useRef, useState } from "react";
-import { ImagePlus, X, Loader2 } from "lucide-react";
-import { compressImage } from "../services/imageCompression";
-import { uploadImageToCloudinary } from "../services/cloudinaryService";
+import React, { useRef, useState } from 'react';
+import { ImagePlus, Loader2, X } from 'lucide-react';
+import { compressImage } from '../services/imageCompression';
+import { uploadImageToCloudinary } from '../services/cloudinaryService';
+import { photoUrl } from '../utils/helpers';
+
+const MAX_PHOTOS = 6;
 
 interface ImageUploaderProps {
-  onImagesUploaded: (urls: string[]) => void;
-  existingImages?: string[];
-  maxImages?: number;
+  images: string[];
+  onChange: React.Dispatch<React.SetStateAction<string[]>>;
+  uploading: boolean;
+  onUploadingChange: (uploading: boolean) => void;
 }
 
-export const ImageUploader: React.FC<ImageUploaderProps> = ({
-  onImagesUploaded,
-  existingImages = [],
-  maxImages = 6,
-}) => {
-  const inputRef = useRef<HTMLInputElement | null>(null);
+export const ImageUploader: React.FC<ImageUploaderProps> = ({ images, onChange, uploading, onUploadingChange }) => {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [message, setMessage] = useState('');
 
-  const [images, setImages] = useState<string[]>(existingImages);
-  const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const handleFiles = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const chosen = Array.from(event.target.files ?? []);
+    event.target.value = '';
+    if (!chosen.length) return;
 
-  const handleFileChange = async (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    const files = Array.from(event.target.files || []);
+    const files = chosen.slice(0, MAX_PHOTOS - images.length);
+    setMessage('');
+    onUploadingChange(true);
 
-    if (!files.length) return;
-
-    setError(null);
-
-    const remainingSlots = maxImages - images.length;
-
-    if (remainingSlots <= 0) {
-      setError(`Maximum ${maxImages} photos allowed.`);
-      return;
-    }
-
-    const selectedFiles = files.slice(0, remainingSlots);
-
-    setUploading(true);
-
-    try {
-      const uploadedUrls: string[] = [];
-
-      for (const file of selectedFiles) {
-        if (!file.type.startsWith("image/")) {
-          continue;
-        }
-
-        const compressedFile = await compressImage(file);
-
-        const url = await uploadImageToCloudinary(compressedFile);
-
-        uploadedUrls.push(url);
-      }
-
-      const updatedImages = [...images, ...uploadedUrls];
-
-      setImages(updatedImages);
-      onImagesUploaded(updatedImages);
-    } catch (err) {
-      console.error("Image upload failed:", err);
-      setError("Failed to upload image. Please try again.");
-    } finally {
-      setUploading(false);
-
-      if (inputRef.current) {
-        inputRef.current.value = "";
+    // One at a time to spare phone memory. Each photo that works is kept.
+    let failed = 0;
+    for (const file of files) {
+      try {
+        const url = await uploadImageToCloudinary(await compressImage(file));
+        onChange((current) => [...current, url]);
+      } catch (err) {
+        console.error('Photo upload failed:', err);
+        failed += 1;
       }
     }
-  };
 
-  const handleRemoveImage = (index: number) => {
-    const updatedImages = images.filter((_, i) => i !== index);
-
-    setImages(updatedImages);
-    onImagesUploaded(updatedImages);
+    onUploadingChange(false);
+    setMessage(
+      [
+        failed && `${failed} of ${files.length} ${files.length === 1 ? 'photo' : 'photos'} could not be uploaded. Try again.`,
+        chosen.length > files.length && `Only ${MAX_PHOTOS} photos fit, so the rest were left out.`,
+      ].filter(Boolean).join(' '),
+    );
   };
 
   return (
-    <div className="space-y-3">
-      <div>
-        <label className="block text-xs font-semibold uppercase tracking-wider text-gray-600 mb-1.5">
-          Photos
-        </label>
-
-        <p className="text-xs text-gray-400 mb-3">
-          Add up to {maxImages} photos of this restaurant.
-        </p>
-      </div>
-
-      <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+    <div>
+      <p className="label">Photos <span className="font-normal text-muted">Up to {MAX_PHOTOS}</span></p>
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
         {images.map((url, index) => (
-          <div
-            key={`${url}-${index}`}
-            className="relative aspect-square rounded-xl overflow-hidden border border-gray-200 bg-gray-100"
-          >
-            <img
-              src={url}
-              alt={`Restaurant photo ${index + 1}`}
-              className="w-full h-full object-cover"
-            />
-
+          <div key={url} className="relative aspect-square overflow-hidden rounded-xl bg-peach">
+            <img src={photoUrl(url, 320)} alt={`Photo ${index + 1}`} className="size-full object-cover" />
             <button
               type="button"
-              onClick={() => handleRemoveImage(index)}
-              disabled={uploading}
-              className="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-black/60 hover:bg-black/75 text-white flex items-center justify-center transition-colors disabled:opacity-50"
+              onClick={() => onChange((current) => current.filter((image) => image !== url))}
               aria-label={`Remove photo ${index + 1}`}
+              className="absolute top-0 right-0 grid size-11 place-items-center"
             >
-              <X className="w-4 h-4" />
+              <span className="grid size-7 place-items-center rounded-full bg-ink text-white">
+                <X className="size-4" aria-hidden="true" />
+              </span>
             </button>
           </div>
         ))}
-
-        {images.length < maxImages && (
+        {images.length < MAX_PHOTOS && (
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
             disabled={uploading}
-            className="aspect-square rounded-xl border-2 border-dashed border-gray-300 hover:border-orange-400 hover:bg-orange-50/50 text-gray-400 hover:text-orange-500 flex flex-col items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
+            className="grid aspect-square place-content-center justify-items-center gap-1 rounded-xl border-2 border-dashed border-line text-sm font-semibold text-muted hover:border-brand hover:text-brand"
           >
             {uploading ? (
-              <>
-                <Loader2 className="w-6 h-6 animate-spin" />
-                <span className="text-xs">Uploading...</span>
-              </>
+              <Loader2 className="size-6 animate-spin" aria-hidden="true" />
             ) : (
-              <>
-                <ImagePlus className="w-6 h-6" />
-                <span className="text-xs font-medium">Add Photo</span>
-              </>
+              <ImagePlus className="size-6" aria-hidden="true" />
             )}
+            {uploading ? 'Uploading…' : 'Add photo'}
           </button>
         )}
       </div>
-
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/*"
-        multiple
-        onChange={handleFileChange}
-        className="hidden"
-      />
-
-      {error && <p className="text-xs text-rose-600">{error}</p>}
+      <input ref={inputRef} type="file" accept="image/*" multiple onChange={handleFiles} className="hidden" />
+      {message && <p role="alert" className="error mt-2">{message}</p>}
     </div>
   );
 };

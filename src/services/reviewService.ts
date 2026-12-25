@@ -1,82 +1,45 @@
 import {
   collection,
   doc,
-  getDocs,
   addDoc,
   updateDoc,
   deleteDoc,
-  query,
-  where,
-  orderBy,
-  serverTimestamp
+  onSnapshot,
+  serverTimestamp,
+  FirestoreError
 } from 'firebase/firestore';
 import { db } from './firebase';
 import { Review } from '../types';
+import { toMillis } from '../utils/helpers';
 
 const COLLECTION_NAME = 'reviews';
 
-export const getReviewsForRestaurant = async (restaurantId: string): Promise<Review[]> => {
-  try {
-    const q = query(
-      collection(db, COLLECTION_NAME),
-      where('restaurantId', '==', restaurantId)
-    );
-    const querySnapshot = await getDocs(q);
-    const reviews: Review[] = [];
-
-    querySnapshot.forEach((docSnap) => {
-      const data = docSnap.data();
-      reviews.push({
-        id: docSnap.id,
-        restaurantId: data.restaurantId,
-        memberId: data.memberId,
-        memberName: data.memberName,
-        rating: Number(data.rating),
-        feedback: data.feedback || '',
-        createdAt: data.createdAt,
-        updatedAt: data.updatedAt,
-      });
-    });
-
-    // Sort client-side by date descending
-    reviews.sort((a, b) => {
-      const timeA = a.createdAt?.toMillis ? a.createdAt.toMillis() : (a.createdAt?.seconds ? a.createdAt.seconds * 1000 : 0);
-      const timeB = b.createdAt?.toMillis ? b.createdAt.toMillis() : (b.createdAt?.seconds ? b.createdAt.seconds * 1000 : 0);
-      return timeB - timeA;
-    });
-
-    return reviews;
-  } catch (error) {
-    console.error('Error fetching reviews for restaurant:', error);
-    throw error;
-  }
-};
-
-export const getAllReviews = async (): Promise<Review[]> => {
-  try {
-    const querySnapshot = await getDocs(collection(db, COLLECTION_NAME));
-    const reviews: Review[] = [];
-
-    querySnapshot.forEach((docSnap) => {
-      const data = docSnap.data();
-      reviews.push({
-        id: docSnap.id,
-        restaurantId: data.restaurantId,
-        memberId: data.memberId,
-        memberName: data.memberName,
-        rating: Number(data.rating),
-        feedback: data.feedback || '',
-        createdAt: data.createdAt,
-        updatedAt: data.updatedAt,
-      });
-    });
-
-    return reviews;
-  } catch (error) {
-    console.error('Error fetching all reviews:', error);
-    throw error;
-  }
-};
+export const subscribeToReviews = (
+  onData: (reviews: Review[]) => void,
+  onError: (error: FirestoreError) => void
+) =>
+  onSnapshot(
+    collection(db, COLLECTION_NAME),
+    (snapshot) =>
+      onData(
+        snapshot.docs
+          .map((docSnap) => {
+            const data = docSnap.data({ serverTimestamps: 'estimate' });
+            return {
+              id: docSnap.id,
+              restaurantId: data.restaurantId,
+              memberId: data.memberId,
+              memberName: data.memberName,
+              rating: Number(data.rating),
+              feedback: data.feedback || '',
+              createdAt: data.createdAt,
+              updatedAt: data.updatedAt,
+            };
+          })
+          .sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt))
+      ),
+    onError
+  );
 
 export const addReview = async (
   reviewData: Omit<Review, 'id' | 'createdAt' | 'updatedAt'>
@@ -147,21 +110,4 @@ export const deleteReview = async (id: string): Promise<void> => {
     console.error('Error deleting review:', error);
     throw error;
   }
-};
-
-export const calculateAverageRating = (
-  reviews: { rating: number }[]
-): { average: number | null; count: number } => {
-  if (!reviews || reviews.length === 0) {
-    return { average: null, count: 0 };
-  }
-
-  const validRatings = reviews.map((r) => Number(r.rating)).filter((r) => !isNaN(r) && r >= 1 && r <= 5);
-  if (validRatings.length === 0) {
-    return { average: null, count: 0 };
-  }
-
-  const sum = validRatings.reduce((acc, curr) => acc + curr, 0);
-  const average = Math.round((sum / validRatings.length) * 10) / 10;
-  return { average, count: validRatings.length };
 };

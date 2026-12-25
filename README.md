@@ -2,17 +2,6 @@
 
 React + Vite + Firebase web app for a private family food journal.
 
-## What was fixed for a real Firebase project
-
-The original AI Studio export depended on `firebase-applet-config.json`, which is specific to the AI Studio/Firebase environment that generated the app. This version:
-
-- reads Firebase configuration from Vite environment variables
-- removes the hardcoded AI Studio Firebase config
-- ignores `.env` so local credentials/config are not committed
-- supports the normal `(default)` Firestore database
-- adds Firebase Hosting configuration for a Vite SPA
-- keeps the existing Firestore rules and indexes
-
 > Firebase Web API keys are not treated like server secrets, but your Firebase project must still be protected with Authentication and Firestore Security Rules. Never put service-account private keys in this frontend.
 
 ## 1. Install
@@ -29,9 +18,8 @@ Then:
 
 1. **Build → Authentication → Get started**
 2. Enable **Email/Password**.
-3. Optionally enable **Google**.
-4. **Build → Firestore Database → Create database**.
-5. Use the **default database** unless you have a reason to create a named database.
+3. **Build → Firestore Database → Create database**.
+4. Use the **default database** unless you have a reason to create a named database.
 
 ## 3. Register the web app
 
@@ -51,7 +39,11 @@ VITE_FIREBASE_FIRESTORE_DATABASE_ID="(default)"
 VITE_FIREBASE_STORAGE_BUCKET="..."
 VITE_FIREBASE_MESSAGING_SENDER_ID="..."
 VITE_FIREBASE_APP_ID="..."
+VITE_CLOUDINARY_CLOUD_NAME="..."
+VITE_CLOUDINARY_UPLOAD_PRESET="..."
 ```
+
+Photos go to a free Cloudinary account. Use an **unsigned** upload preset limited to images, with a maximum file size. The preset name is visible in the app, so these limits matter.
 
 You can start from `.env.example`.
 
@@ -63,7 +55,7 @@ For a private family journal, the safest simple setup is to create the account y
 
 Create the family email/password there.
 
-The app also contains registration code, but for a real private deployment you should not expose public registration unless you deliberately want other people to create accounts.
+Then copy that user's **User UID** into `firestore.rules`, inside `isFamily()`. Only the UIDs listed there can read or change anything. A wrong UID locks everyone out until you correct it and deploy the rules again.
 
 ## 5. Run locally
 
@@ -107,6 +99,8 @@ Deploy rules and indexes:
 firebase deploy --only firestore
 ```
 
+Before deploying a change, try it in **Firestore Database → Rules → Rules Playground**: the family UID should be allowed, any other UID and signed-out users denied.
+
 ## 7. Deploy the website
 
 Build first:
@@ -141,7 +135,8 @@ The app uses these collections:
 - `latitude`: number
 - `longitude`: number
 - `address`: string | null
-- `imageUrl`: string | null
+- `imageUrl`: string | null (older records)
+- `photos`: list of photo URLs, up to 6 in the app
 - `createdAt`: timestamp
 - `updatedAt`: timestamp
 
@@ -186,8 +181,8 @@ It uses Firebase's Web SDK:
 
 ```ts
 initializeApp(firebaseConfig)
-getAuth(app)
-getFirestore(app)
+initializeAuth(app, …)
+initializeFirestore(app, …)
 ```
 
 The `.env` values identify your Firebase web app. Authentication gives the browser a signed-in user session, and Firestore Security Rules decide whether that user can read/write data.
@@ -205,6 +200,7 @@ Restart Vite after changing `.env`.
 Usually means:
 
 - user is not signed in, or
+- the account's UID is not listed in `firestore.rules`, or
 - Firestore rules were not deployed to the correct project.
 
 Run:
@@ -214,43 +210,29 @@ firebase use
 firebase deploy --only firestore:rules
 ```
 
-### Google sign-in does not work
-
-Check:
-
-**Firebase Console → Authentication → Sign-in method → Google**
-
-Also check:
-
-**Authentication → Settings → Authorized domains**
-
 ### App works locally but not after deployment
 
 Make sure the same Firebase `.env` values are available during the production build. For Firebase Hosting, the easiest approach is to build locally after creating the correct `.env`, then deploy the resulting `dist` folder.
 
-## 11. Recommended production workflow
+## 11. Maps and place search
 
-Do not keep editing the live app directly.
+No keys or accounts are needed:
 
-Use:
+- **Map:** [OpenFreeMap](https://openfreemap.org), drawn by MapLibre inside Leaflet
+- **Search:** [Photon](https://photon.komoot.io), limited to Malaysia
+- **Address of a pin:** Nominatim
 
-```text
-Google AI Studio
-      ↓
-download/export code
-      ↓
-VS Code
-      ↓
-.env
-      ↓
-Firebase project
-      ↓
+All three are free public services using OpenStreetMap data, with no uptime guarantee. To switch one, change `src/components/streetLayer.ts` or `src/services/geocodingService.ts`, and the allowed hosts in `firebase.json`.
+
+If a place cannot be found, paste its coordinates or full link from Google Maps.
+
+## 12. Checks before deploying
+
+```bash
+npm run lint
+npm test
 npm run build
-      ↓
-firebase deploy
 ```
-
-Use AI Studio for vibe-coding and rapid changes, but treat the downloaded project as the real source code that you test, version-control, and deploy.
 
 ## Features
 
@@ -258,7 +240,9 @@ Use AI Studio for vibe-coding and rapid changes, but treat the downloaded projec
 - Family member review system
 - Restaurant CRUD
 - Browser GPS location
-- Leaflet / OpenStreetMap map
+- Leaflet map with OpenFreeMap streets
+- Place search, and paste from Google Maps
+- Works offline for browsing
 - 1–5 star ratings
 - Individual reviews
 - Google Maps links

@@ -1,402 +1,212 @@
-import React, { useEffect, useRef, useState } from "react";
-import L from "leaflet";
-import { MapPin, Navigation, Loader2, AlertCircle, Check } from "lucide-react";
-import { LocationCoordinates } from "../types";
-import { useGeolocation } from "../hooks/useGeolocation";
-import { reverseGeocode, searchAddress } from "../services/geocodingService";
+import React, { useEffect, useRef, useState } from 'react';
+import L from 'leaflet';
+import { Loader2, LocateFixed } from 'lucide-react';
+import { LocationCoordinates } from '../types';
+import { useGeolocation } from '../hooks/useGeolocation';
+import { PlaceSuggestion, reverseGeocode, searchPlaces } from '../services/geocodingService';
+import { parseLocation } from '../utils/helpers';
+import { createMap, pinIcon } from './leafletMap';
 
 interface LocationPickerProps {
-  initialLatitude?: number | null;
-  initialLongitude?: number | null;
-  initialAddress?: string | null;
-  onLocationSelected: (coords: LocationCoordinates, address?: string) => void;
+  initial?: LocationCoordinates;
+  /** Called at once with the new point, then again when its address is found. */
+  onPick: (coords: LocationCoordinates, address: string, placeName?: string) => void;
 }
 
-const createPinIcon = () => {
-  return L.divIcon({
-    className: "custom-picker-marker",
-    html: `
-      <div style="
-        background: #f97316;
-        width: 36px;
-        height: 36px;
-        border-radius: 50% 50% 50% 0;
-        transform: rotate(-45deg);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        box-shadow: 0 4px 12px rgba(249, 115, 22, 0.35);
-        border: 2px solid white;
-        cursor: grab;
-      ">
-        <div style="transform: rotate(45deg); color: white; font-size: 16px; line-height: 1;">
-          📍
-        </div>
-      </div>
-    `,
-    iconSize: [36, 36],
-    iconAnchor: [18, 36],
-    popupAnchor: [0, -36],
-  });
-};
+const KUALA_LUMPUR: LocationCoordinates = { latitude: 3.139, longitude: 101.6869 };
+const CLOSE_ZOOM = 18;
 
-export const LocationPicker: React.FC<LocationPickerProps> = ({
-  initialLatitude,
-  initialLongitude,
-  initialAddress,
-  onLocationSelected,
-}) => {
-  const mapContainerRef = useRef<HTMLDivElement | null>(null);
-  const mapInstanceRef = useRef<L.Map | null>(null);
+type Search = { state: 'idle' | 'searching' | 'none' | 'failed' } | { state: 'found'; places: PlaceSuggestion[] };
+
+export const LocationPicker: React.FC<LocationPickerProps> = ({ initial, onPick }) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
+  const lookupRef = useRef(0);
+  const onPickRef = useRef(onPick);
+  onPickRef.current = onPick;
 
-  // Default coordinates (Klang Valley / Malaysia fallback if none provided)
-  const defaultLat = initialLatitude || 3.139;
-  const defaultLng = initialLongitude || 101.6869;
+  const [placed, setPlaced] = useState(Boolean(initial));
+  const [query, setQuery] = useState('');
+  const [search, setSearch] = useState<Search>({ state: 'idle' });
+  const [pasted, setPasted] = useState('');
+  const [message, setMessage] = useState('');
+  const { getCurrentLocation, loading: locating, error: gpsError, clearLocationError } = useGeolocation();
 
-  const [selectedCoords, setSelectedCoords] =
-    useState<LocationCoordinates | null>(
-      initialLatitude && initialLongitude
-        ? { latitude: initialLatitude, longitude: initialLongitude }
-        : null,
-    );
-  const [geocoding, setGeocoding] = useState<boolean>(false);
-  const [addressQuery, setAddressQuery] = useState(initialAddress || "");
-  const [searchingAddress, setSearchingAddress] = useState(false);
-  const [geocodedAddress, setGeocodedAddress] = useState<string | null>(
-    initialAddress || null,
-  );
-  const [isLocationConfirmed, setIsLocationConfirmed] = useState<boolean>(
-    Boolean(initialLatitude && initialLongitude),
-  );
-
-  const {
-    getCurrentLocation,
-    loading: geoLoading,
-    error: geoError,
-    clearLocationError,
-  } = useGeolocation();
-
-  // Initialize map
-  useEffect(() => {
-    if (!mapContainerRef.current) return;
-
-    if (!mapInstanceRef.current) {
-      const map = L.map(mapContainerRef.current, {
-        center: [defaultLat, defaultLng],
-        zoom: initialLatitude && initialLongitude ? 15 : 12,
-        zoomControl: true,
-      });
-
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution:
-          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-        maxZoom: 19,
-      }).addTo(map);
-
-      // Add initial marker if coords exist
-      if (initialLatitude && initialLongitude) {
-        const marker = L.marker([initialLatitude, initialLongitude], {
-          icon: createPinIcon(),
-          draggable: true,
-        }).addTo(map);
-
-        marker.on("dragend", async (e) => {
-          const latLng = (e.target as L.Marker).getLatLng();
-          handleLocationUpdate(latLng.lat, latLng.lng);
-        });
-
-        markerRef.current = marker;
-      }
-
-      // Click on map to place/move marker
-      map.on("click", (e: L.LeafletMouseEvent) => {
-        const { lat, lng } = e.latlng;
-        handleLocationUpdate(lat, lng);
-      });
-
-      mapInstanceRef.current = map;
+  const putMarker = ({ latitude, longitude }: LocationCoordinates) => {
+    if (markerRef.current) {
+      markerRef.current.setLatLng([latitude, longitude]);
+      return;
     }
+    markerRef.current = L.marker([latitude, longitude], { icon: pinIcon(), draggable: true, alt: 'Restaurant location' })
+      .on('dragend', () => {
+        const point = markerRef.current!.getLatLng();
+        setMessage('');
+        placeMarker({ latitude: point.lat, longitude: point.lng });
+      })
+      .addTo(mapRef.current!);
+  };
 
+  const placeMarker = async (coords: LocationCoordinates, zoom?: number, known?: PlaceSuggestion) => {
+    const lookup = ++lookupRef.current;
+    putMarker(coords);
+    setPlaced(true);
+    clearLocationError();
+    const map = mapRef.current!;
+    map.setView([coords.latitude, coords.longitude], Math.max(map.getZoom(), zoom ?? 0));
+
+    onPickRef.current(coords, known?.address ?? '', known?.isPlace ? known.name : undefined);
+    if (known) return;
+    const found = await reverseGeocode(coords.latitude, coords.longitude);
+    // The pin may have moved while we were waiting.
+    if (found && lookup === lookupRef.current) onPickRef.current(coords, found.address);
+  };
+
+  useEffect(() => {
+    const start = initial ?? KUALA_LUMPUR;
+    const map = createMap(containerRef.current!, [start.latitude, start.longitude], initial ? CLOSE_ZOOM : 12);
+    mapRef.current = map;
+    if (initial) putMarker(initial);
+    map.on('click', (e) => {
+      setMessage('');
+      placeMarker({ latitude: e.latlng.lat, longitude: e.latlng.wrap().lng }, 17);
+    });
     return () => {
-      if (mapInstanceRef.current) {
-        mapInstanceRef.current.remove();
-        mapInstanceRef.current = null;
-      }
+      lookupRef.current += 1;
+      map.remove();
+      mapRef.current = null;
+      markerRef.current = null;
     };
   }, []);
 
-  const handleLocationUpdate = async (lat: number, lng: number) => {
-    const coords: LocationCoordinates = { latitude: lat, longitude: lng };
-    setSelectedCoords(coords);
-    setIsLocationConfirmed(false);
-    clearLocationError();
+  useEffect(() => {
+    const text = query.trim();
+    if (text.length < 3) {
+      setSearch({ state: 'idle' });
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setSearch({ state: 'searching' });
+      try {
+        const center = mapRef.current!.getCenter();
+        const places = await searchPlaces(text, { latitude: center.lat, longitude: center.lng }, controller.signal);
+        setSearch(places.length ? { state: 'found', places } : { state: 'none' });
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        console.warn('Place search failed:', err);
+        setSearch({ state: 'failed' });
+      }
+    }, 350);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query]);
 
-    const map = mapInstanceRef.current;
-    if (!map) return;
+  const handleSuggestion = (place: PlaceSuggestion) => {
+    setQuery('');
+    setMessage(`Pin placed at ${place.name}.`);
+    placeMarker({ latitude: place.latitude, longitude: place.longitude }, CLOSE_ZOOM, place);
+  };
 
-    if (markerRef.current) {
-      markerRef.current.setLatLng([lat, lng]);
+  const handlePaste = (text: string) => {
+    setPasted(text);
+    const coords = parseLocation(text);
+    if (coords) {
+      setMessage('Pin placed at the exact spot.');
+      placeMarker(coords, CLOSE_ZOOM);
+    } else if (/goo\.gl/.test(text)) {
+      setMessage('Short links can’t be read. In Google Maps, press and hold on the shop, then copy the coordinates.');
     } else {
-      const marker = L.marker([lat, lng], {
-        icon: createPinIcon(),
-        draggable: true,
-      }).addTo(map);
-
-      marker.on("dragend", async (e) => {
-        const latLng = (e.target as L.Marker).getLatLng();
-        handleLocationUpdate(latLng.lat, latLng.lng);
-      });
-
-      markerRef.current = marker;
-    }
-
-    map.panTo([lat, lng]);
-
-    // Reverse geocode
-    setGeocoding(true);
-    try {
-      const result = await reverseGeocode(lat, lng);
-      if (result && result.address) {
-        setGeocodedAddress(result.address);
-        onLocationSelected(coords, result.address);
-      } else {
-        onLocationSelected(coords);
-      }
-    } catch (err) {
-      console.warn("Geocoding error:", err);
-      onLocationSelected(coords);
-    } finally {
-      setGeocoding(false);
-    }
-  };
-  const handleSearchAddress = async () => {
-    const query = addressQuery.trim();
-
-    if (!query) return;
-
-    setSearchingAddress(true);
-    setGeocoding(true);
-    clearLocationError();
-
-    try {
-      console.log("Searching address:", query);
-
-      const result = await searchAddress(query);
-
-      console.log("Search result:", result);
-
-      if (!result) {
-        setGeocodedAddress(null);
-        alert(
-          `Location not found.\n\nTry a more specific address, for example:\n"${query}, Malaysia"`,
-        );
-        return;
-      }
-
-      const coords: LocationCoordinates = {
-        latitude: result.latitude,
-        longitude: result.longitude,
-      };
-
-      setSelectedCoords(coords);
-      setGeocodedAddress(result.address);
-      setIsLocationConfirmed(false);
-
-      const map = mapInstanceRef.current;
-
-      if (!map) {
-        console.error("Leaflet map is not initialized.");
-        return;
-      }
-
-      // Move map to searched location
-      map.setView([result.latitude, result.longitude], 17, {
-        animate: true,
-      });
-
-      // Move existing marker
-      if (markerRef.current) {
-        markerRef.current.setLatLng([result.latitude, result.longitude]);
-      } else {
-        // Create marker if one doesn't exist
-        const marker = L.marker([result.latitude, result.longitude], {
-          icon: createPinIcon(),
-          draggable: true,
-        }).addTo(map);
-
-        marker.on("dragend", (e) => {
-          const latLng = (e.target as L.Marker).getLatLng();
-
-          handleLocationUpdate(latLng.lat, latLng.lng);
-        });
-
-        markerRef.current = marker;
-      }
-
-      onLocationSelected(coords, result.address);
-    } catch (error) {
-      console.error("Address search failed:", error);
-
-      alert("Unable to search this address. Please try again.");
-    } finally {
-      setSearchingAddress(false);
-      setGeocoding(false);
+      setMessage(text.trim() ? 'Paste coordinates such as 3.07200, 101.50800, or a full Google Maps link.' : '');
     }
   };
 
-  const handleUseCurrentLocation = async () => {
-    clearLocationError();
+  const handleGps = async () => {
+    setMessage('');
     try {
-      const coords = await getCurrentLocation();
-      const map = mapInstanceRef.current;
-      if (map) {
-        map.setView([coords.latitude, coords.longitude], 16);
+      const { accuracy, ...coords } = await getCurrentLocation();
+      if (!mapRef.current) return;
+      placeMarker(coords, CLOSE_ZOOM);
+      if (accuracy) {
+        const metres = Math.round(accuracy);
+        setMessage(`Found you, accurate to about ${metres} m.${metres > 30 ? ' Check the pin before saving.' : ''}`);
       }
-      await handleLocationUpdate(coords.latitude, coords.longitude);
-      setIsLocationConfirmed(true);
-    } catch (err) {
-      console.warn("GPS location request failed:", err);
-    }
-  };
-
-  const handleConfirmLocation = () => {
-    if (selectedCoords) {
-      setIsLocationConfirmed(true);
-      onLocationSelected(selectedCoords, geocodedAddress || undefined);
+    } catch {
+      // useGeolocation shows the reason.
     }
   };
 
   return (
-    <div className="space-y-3">
-      {/* Address Search */}
-      <div className="flex flex-col sm:flex-row gap-2">
-        <div className="relative flex-1">
-          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
-            <MapPin className="w-4 h-4" />
-          </div>
-
-          <input
-            id="location-address-search"
-            type="text"
-            value={addressQuery}
-            onChange={(e) => setAddressQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                handleSearchAddress();
-              }
-            }}
-            placeholder="Search restaurant address or place..."
-            className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
-          />
-        </div>
-
-        <button
-          id="search-location-btn"
-          type="button"
-          onClick={handleSearchAddress}
-          disabled={searchingAddress || !addressQuery.trim()}
-          className="px-5 py-3 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white rounded-xl text-sm font-medium transition-colors flex items-center justify-center gap-2"
-        >
-          {searchingAddress ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" />
-              <span>Searching...</span>
-            </>
-          ) : (
-            <span>Search Location</span>
-          )}
-        </button>
+    <div>
+      <label htmlFor="place-search" className="label">Find it</label>
+      <input
+        id="place-search"
+        type="search"
+        autoComplete="off"
+        placeholder="Restaurant, street or area"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.preventDefault();
+        }}
+        className="field"
+      />
+      <div role="status">
+        {search.state === 'searching' && <p className="mt-1.5 text-sm text-muted">Searching…</p>}
+        {search.state === 'none' && (
+          <p className="notice mt-2">Not found. Paste the location from Google Maps below, or tap the map.</p>
+        )}
+        {search.state === 'failed' && (
+          <p className="notice mt-2">Search isn’t available right now. Paste the location from Google Maps below, or tap the map.</p>
+        )}
       </div>
-      {/* Controls row */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <button
-          id="use-current-gps-btn"
-          type="button"
-          onClick={handleUseCurrentLocation}
-          disabled={geoLoading}
-          className="px-3.5 py-2 bg-orange-50 hover:bg-orange-100 active:bg-orange-200 text-orange-700 text-xs sm:text-sm font-medium rounded-xl transition-colors flex items-center gap-2 border border-orange-200 cursor-pointer disabled:opacity-50"
-        >
-          {geoLoading ? (
-            <Loader2 className="w-4 h-4 animate-spin text-orange-600" />
-          ) : (
-            <Navigation className="w-4 h-4 text-orange-600" />
-          )}
-          <span>
-            {geoLoading ? "Detecting GPS..." : "📍 Use Current Location"}
-          </span>
-        </button>
-
-        <span className="text-xs text-gray-500 hidden sm:inline">
-          Or click anywhere on map / drag pin
-        </span>
-      </div>
-
-      {geoError && (
-        <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs flex items-start gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-          <span>{geoError}</span>
-        </div>
+      {search.state === 'found' && (
+        <>
+          <ul className="mt-1.5 overflow-hidden rounded-xl border border-line">
+            {search.places.map((place) => (
+              <li key={`${place.latitude},${place.longitude},${place.name}`} className="border-b border-hairline last:border-0">
+                <button
+                  type="button"
+                  onClick={() => handleSuggestion(place)}
+                  className="block min-h-13 w-full px-3.5 py-2.5 text-left -outline-offset-3 hover:bg-soft"
+                >
+                  <span className="block font-semibold">{place.name}</span>
+                  <span className="block text-sm text-muted">{place.address}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-sm text-muted">Suggestions by Photon, from OpenStreetMap data</p>
+        </>
       )}
 
-      {/* Map Container */}
-      <div className="relative rounded-2xl overflow-hidden border border-gray-200 shadow-xs bg-gray-100">
-        <div
-          ref={mapContainerRef}
-          id="location-picker-leaflet-map"
-          className="w-full h-72 sm:h-80 z-0"
-        />
+      <label htmlFor="place-paste" className="label">Or paste from Google Maps</label>
+      <input
+        id="place-paste"
+        autoComplete="off"
+        placeholder="3.07200, 101.50800"
+        value={pasted}
+        onChange={(e) => handlePaste(e.target.value)}
+        className="field"
+      />
 
-        {/* Map overlay hint */}
-        <div className="absolute top-2.5 right-2.5 z-20 bg-white/90 backdrop-blur-xs px-3 py-1.5 rounded-xl text-xs font-medium text-gray-700 shadow-xs border border-gray-200 pointer-events-none">
-          Click map to drop pin
-        </div>
-      </div>
+      <button type="button" onClick={handleGps} disabled={locating} className="btn mt-3">
+        {locating ? (
+          <Loader2 className="size-5 animate-spin" aria-hidden="true" />
+        ) : (
+          <LocateFixed className="size-5 text-brand" aria-hidden="true" />
+        )}
+        {locating ? 'Finding you…' : 'Use my location'}
+      </button>
+      <p role="status" className="mt-2 text-sm text-muted empty:hidden">{message}</p>
+      {gpsError && <p role="alert" className="error mt-2">{gpsError}</p>}
 
-      {selectedCoords && (
-        <div className="p-3.5 bg-orange-50/50 border border-orange-200 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 text-xs font-semibold text-gray-900">
-              <MapPin className="w-3.5 h-3.5 text-orange-500 shrink-0" />
-              <span>
-                Selected: {selectedCoords.latitude.toFixed(5)},{" "}
-                {selectedCoords.longitude.toFixed(5)}
-              </span>
-            </div>
-            {geocoding ? (
-              <p className="text-xs text-gray-500 flex items-center gap-1.5">
-                <Loader2 className="w-3 h-3 animate-spin text-orange-500" />
-                Finding street address...
-              </p>
-            ) : geocodedAddress ? (
-              <p className="text-xs text-gray-600 leading-snug">
-                📍 {geocodedAddress}
-              </p>
-            ) : null}
-          </div>
-
-          <button
-            id="confirm-location-btn"
-            type="button"
-            onClick={handleConfirmLocation}
-            className={`px-4 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 ${
-              isLocationConfirmed
-                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                : "bg-orange-500 hover:bg-orange-600 text-white shadow-xs"
-            }`}
-          >
-            {isLocationConfirmed ? (
-              <>
-                <Check className="w-3.5 h-3.5" />
-                <span>Location Set</span>
-              </>
-            ) : (
-              <span>Confirm Location</span>
-            )}
-          </button>
-        </div>
-      )}
+      <div ref={containerRef} role="region" aria-label="Map for placing the pin" className="mt-3 h-80 rounded-2xl" />
+      <p className="mt-1.5 text-sm text-muted">
+        {placed ? 'Drag the pin so its tip touches the shop.' : 'Tap the map to place the pin.'}
+      </p>
     </div>
   );
 };

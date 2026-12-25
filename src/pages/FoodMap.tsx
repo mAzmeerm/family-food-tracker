@@ -1,136 +1,90 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MapPin, Plus, Utensils, Search, Star } from 'lucide-react';
-import { getRestaurants } from '../services/restaurantService';
-import { Restaurant } from '../types';
+import { useRestaurants } from '../hooks/useRestaurants';
+import { Score } from '../components/RestaurantCard';
 import { RestaurantMap } from '../components/RestaurantMap';
-import { Loading } from '../components/Loading';
+import { photoUrl } from '../utils/helpers';
 
 export const FoodMap: React.FC = () => {
-  const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
+  const { restaurants } = useRestaurants();
+  const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const chipsRef = useRef<HTMLDivElement>(null);
+
+  const shown = useMemo(() => {
+    const text = query.toLowerCase().trim();
+    return restaurants.filter((r) => `${r.name} ${r.address ?? ''}`.toLowerCase().includes(text));
+  }, [restaurants, query]);
+  const selected = shown.find((r) => r.id === selectedId);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    const chip = chipsRef.current?.querySelector<HTMLElement>('[aria-pressed=true]');
+    if (chip) chipsRef.current!.scrollTo({ left: chip.offsetLeft - 16 });
+  }, [selectedId]);
 
-  const loadData = async () => {
-    setLoading(true);
-    try {
-      const data = await getRestaurants();
-      setRestaurants(data);
-    } catch (err) {
-      console.error('Error fetching restaurants for map:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const filteredRestaurants = restaurants.filter((r) =>
-    r.name.toLowerCase().includes(searchQuery.toLowerCase().trim()) ||
-    (r.address && r.address.toLowerCase().includes(searchQuery.toLowerCase().trim()))
-  );
-
-  if (loading) {
-    return <Loading message="Loading family food map..." fullScreen />;
+  if (restaurants.length === 0) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-24 text-center">
+        <h1 className="text-2xl font-bold">Nothing on the map yet</h1>
+        <p className="mt-2 mb-5 text-muted">Places you add will show up here.</p>
+        <Link to="/add-restaurant" className="btn btn-primary">Add a place</Link>
+      </div>
+    );
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-orange-600 mb-1">
-            <MapPin className="w-4 h-4" />
-            <span>Interactive Map</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
-            Family Food Map
-          </h1>
-          <p className="text-xs text-gray-500 mt-0.5">
-            Explore all {restaurants.length} saved restaurant locations on OpenStreetMap
-          </p>
-        </div>
-
-        <Link
-          to="/add-restaurant"
-          id="map-add-restaurant-btn"
-          className="px-4 py-2.5 bg-orange-500 hover:bg-orange-600 active:bg-orange-700 text-white text-xs sm:text-sm font-semibold rounded-xl transition-colors shadow-xs inline-flex items-center justify-center gap-2"
-        >
-          <Plus className="w-4 h-4" />
-          <span>+ Add Restaurant</span>
-        </Link>
+    <div className="flex flex-1 flex-col">
+      <h1 className="sr-only">Food map</h1>
+      <div className="px-4 pt-3 md:px-6">
+        <input
+          type="search"
+          aria-label="Filter the map"
+          placeholder="Filter by name or area"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          className="field md:max-w-sm"
+        />
       </div>
-
-      {restaurants.length === 0 ? (
-        <div className="bg-white rounded-2xl p-12 text-center border border-gray-200 shadow-xs max-w-md mx-auto my-8">
-          <div className="w-16 h-16 rounded-2xl bg-orange-50 text-orange-500 flex items-center justify-center mx-auto mb-4 border border-orange-100">
-            <MapPin className="w-8 h-8" />
+      <div ref={chipsRef} className="relative flex shrink-0 gap-2 overflow-x-auto px-4 py-2.5 whitespace-nowrap md:px-6">
+        {shown.length === 0 ? (
+          <p className="flex min-h-11 items-center text-muted">No places match “{query.trim()}”</p>
+        ) : (
+          <>
+            <button type="button" aria-pressed={!selected} onClick={() => setSelectedId(null)} className="btn shrink-0">
+              Show all
+            </button>
+            {shown.map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                aria-pressed={r.id === selectedId}
+                onClick={() => setSelectedId(r.id)}
+                className="btn shrink-0"
+              >
+                {r.name}
+              </button>
+            ))}
+          </>
+        )}
+      </div>
+      <div className="relative min-h-72 flex-1">
+        <RestaurantMap
+          restaurants={shown}
+          selectedId={selected?.id}
+          onSelect={setSelectedId}
+          className="!absolute inset-0"
+        />
+      </div>
+      {selected && (
+        <div className="flex items-center gap-3 border-t border-hairline px-4 py-3 md:px-6">
+          {selected.photos?.[0] && (
+            <img src={photoUrl(selected.photos[0], 200)} alt="" className="h-16 w-20 shrink-0 rounded-xl bg-peach object-cover" />
+          )}
+          <div className="min-w-0 flex-1">
+            <h2 className="line-clamp-2 leading-snug font-bold">{selected.name}</h2>
+            <p className="text-sm text-muted"><Score value={selected.averageRating} /></p>
           </div>
-          <h2 className="text-xl font-bold text-gray-900 mb-2">
-            No restaurants saved yet
-          </h2>
-          <p className="text-sm text-gray-500 mb-6">
-            Start pinning your family's favorite food spots to build your family food map.
-          </p>
-          <Link
-            to="/add-restaurant"
-            className="px-5 py-2.5 bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold rounded-xl transition-colors inline-flex items-center gap-2 shadow-xs"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add First Restaurant</span>
-          </Link>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {/* Quick Search & Select Bar */}
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="relative flex-1">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
-                <Search className="w-4 h-4" />
-              </div>
-              <input
-                id="map-search-input"
-                type="text"
-                placeholder="Filter map by restaurant name or area..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-gray-900 placeholder-gray-400 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition-colors shadow-2xs"
-              />
-            </div>
-
-            {/* Quick selector chips */}
-            {filteredRestaurants.length > 0 && (
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 max-w-full sm:max-w-md">
-                {filteredRestaurants.slice(0, 4).map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={() => setSelectedId(r.id)}
-                    className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer ${
-                      selectedId === r.id
-                        ? 'bg-orange-500 text-white shadow-xs'
-                        : 'bg-white border border-gray-200 text-gray-700 hover:bg-orange-50 hover:text-orange-700 hover:border-orange-200'
-                    }`}
-                  >
-                    <Utensils className="w-3 h-3" />
-                    <span className="truncate max-w-[120px]">{r.name}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Full Map Canvas */}
-          <div className="relative">
-            <RestaurantMap
-              restaurants={filteredRestaurants}
-              selectedRestaurantId={selectedId}
-              height="600px"
-            />
-          </div>
+          <Link to={`/restaurant/${selected.id}`} className="btn btn-primary">Open</Link>
         </div>
       )}
     </div>

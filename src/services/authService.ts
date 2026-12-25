@@ -5,7 +5,7 @@ import {
   User,
   AuthError
 } from 'firebase/auth';
-import { auth } from './firebase';
+import { auth, clearLocalData } from './firebase';
 
 export const loginWithEmail = async (email: string, password: string): Promise<User> => {
   try {
@@ -36,6 +36,14 @@ export const logoutUser = async (): Promise<void> => {
     console.error('Error signing out:', error);
     throw new Error('Failed to sign out. Please try again.');
   }
+
+  try {
+    await clearLocalData();
+  } catch (error) {
+    // Fails while the app is open in another tab.
+    console.warn('Could not clear saved data on this device:', error);
+  }
+  window.location.assign('/login');
 };
 
 export const subscribeToAuthChanges = (callback: (user: User | null) => void) => {

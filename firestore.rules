@@ -7,7 +7,7 @@ service cloud.firestore {
     // Find it in Firebase Console > Authentication > Users > "User UID".
     function isFamily() {
       return request.auth != null && request.auth.uid in [
-        'REPLACE_WITH_FAMILY_USER_UID'
+        'UF0QN0OBYmWB9Q9iICZSE0gL5Jm2'
       ];
     }
 
