@@ -1,133 +1,73 @@
-# Family Food Tracker 🍽️
+# Family Food Tracker
 
-React + Vite + Firebase web app for a private family food journal.
+A private food journal for my family: the places we have eaten, where they are, and what each of us thought.
 
-> Firebase Web API keys are not treated like server secrets, but your Firebase project must still be protected with Authentication and Firestore Security Rules. Never put service-account private keys in this frontend.
+| Home | Place and reviews | Add a review | Map |
+|---|---|---|---|
+| ![List of places with photos and ratings](docs/home.png) | ![A place with its family reviews](docs/details.png) | ![Choosing a reviewer and a star rating](docs/review.png) | ![A selected place on the map](docs/map.png) |
 
-## 1. Install
+> **There is no public demo.** The app holds my family's own data, so only our account can open it. The screenshots use made-up places and reviews.
 
-```bash
-npm install
-```
+## What it does
 
-## 2. Create your own Firebase project
+- Save a place with photos, an address and an exact map pin
+- Find places by name, paste a location from Google Maps, or use GPS
+- Rate and review as any family member, with a live family average
+- Search, sort and see everything on one map
+- Install it on a phone and browse offline
 
-Open the Firebase Console and create a new project.
+## How it is built
 
-Then:
+| Part | Used |
+|---|---|
+| App | React 19, TypeScript, Vite, Tailwind CSS 4, installable PWA |
+| Sign-in and data | Firebase Authentication, Cloud Firestore |
+| Photos | Cloudinary, resized on the phone before upload |
+| Map | Leaflet and MapLibre with [OpenFreeMap](https://openfreemap.org) |
+| Place search | [Photon](https://photon.komoot.io), and Nominatim for the address of a pin |
+| Hosting | Vercel |
 
-1. **Build → Authentication → Get started**
-2. Enable **Email/Password**.
-3. **Build → Firestore Database → Create database**.
-4. Use the **default database** unless you have a reason to create a named database.
+Some details I cared about:
 
-## 3. Register the web app
+- **Private by rule, not by hiding buttons.** Firestore rules accept only the family account and check every field that is written. Security headers limit where code and data can load from.
+- **One live copy of the data.** All pages share it and it stays on the device, so moving between pages does not download it again.
+- **Accurate pins.** The tip of the pin is the saved point, and the address follows the pin unless you typed your own.
+- **Free to run.** The map and search need no keys, and everything else fits in free plans.
 
-In Firebase Console:
+## Run your own copy
 
-**Project settings → General → Your apps → Web (`</>`)**
+This repo is set up for one family. To use it for yours, create your own Firebase and Cloudinary projects.
 
-Register the app and copy the Firebase config values.
+1. Install with `npm install`.
+2. In Firebase, enable **Email/Password** sign-in, create a Firestore database and register a web app.
+3. In Cloudinary, create an **unsigned** upload preset limited to images, with a maximum file size.
+4. Copy `.env.example` to `.env` and fill it in.
+5. In **Authentication → Users**, add one account for the family. Replace the UID in `firestore.rules` with that account's **User UID**. A wrong UID locks everyone out until you correct it.
+6. Deploy the rules: `firebase deploy --only firestore`.
+7. Run `npm run dev` and open `http://localhost:3000`.
 
-Create `.env` in the project root:
-
-```env
-VITE_FIREBASE_API_KEY="..."
-VITE_FIREBASE_AUTH_DOMAIN="your-project.firebaseapp.com"
-VITE_FIREBASE_PROJECT_ID="your-project"
-VITE_FIREBASE_FIRESTORE_DATABASE_ID="(default)"
-VITE_FIREBASE_STORAGE_BUCKET="..."
-VITE_FIREBASE_MESSAGING_SENDER_ID="..."
-VITE_FIREBASE_APP_ID="..."
-VITE_CLOUDINARY_CLOUD_NAME="..."
-VITE_CLOUDINARY_UPLOAD_PRESET="..."
-```
-
-Photos go to a free Cloudinary account. Use an **unsigned** upload preset limited to images, with a maximum file size. The preset name is visible in the app, so these limits matter.
-
-You can start from `.env.example`.
-
-## 4. Create the family login account
-
-For a private family journal, the safest simple setup is to create the account yourself:
-
-**Firebase Console → Authentication → Users → Add user**
-
-Create the family email/password there.
-
-Then copy that user's **User UID** into `firestore.rules`, inside `isFamily()`. Only the UIDs listed there can read or change anything. A wrong UID locks everyone out until you correct it and deploy the rules again.
-
-## 5. Run locally
+Before changing the live app:
 
 ```bash
-npm run dev
-```
-
-Open the local URL printed by Vite, normally:
-
-```text
-http://localhost:3000
-```
-
-Sign in using the Firebase user you created.
-
-## 6. Deploy Firestore rules
-
-Install Firebase CLI once:
-
-```bash
-npm install -g firebase-tools
-```
-
-Login:
-
-```bash
-firebase login
-```
-
-Connect this folder to your Firebase project:
-
-```bash
-firebase use --add
-```
-
-Choose your project.
-
-Deploy rules and indexes:
-
-```bash
-firebase deploy --only firestore
-```
-
-Before deploying a change, try it in **Firestore Database → Rules → Rules Playground**: the family UID should be allowed, any other UID and signed-out users denied.
-
-## 7. Deploy the website
-
-Build first:
-
-```bash
+npm run lint
+npm test
 npm run build
 ```
 
-Then:
+To host it on Vercel, import the repo and add the same `.env` values under **Settings → Environment Variables**. Then add your domain in Firebase under **Authentication → Settings → Authorized domains**.
 
-```bash
-firebase deploy --only hosting
-```
+If you change the map or search provider, also update the allowed hosts in `vercel.json` (and in `firebase.json` if you use Firebase Hosting).
 
-Firebase will give you a live URL.
+### Common problems
 
-### Important: add your production domain
+| Problem | Check |
+|---|---|
+| `Missing Firebase environment variables` | `.env` is filled in, then restart Vite. On Vercel, check the environment variables and redeploy |
+| "This account can't open the food journal" | The account's UID is in `firestore.rules`, and the rules are deployed to the right project |
+| A place cannot be found | Paste its coordinates or full link from Google Maps |
 
-After deploying, go to:
-
-**Firebase Console → Authentication → Settings → Authorized domains**
-
-Make sure your Firebase Hosting domain is listed. If you later use a custom domain, add that too.
-
-## 8. Firestore data structure
-
-The app uses these collections:
+<details>
+<summary>Firestore data structure</summary>
 
 ### `restaurants/{restaurantId}`
 
@@ -155,97 +95,6 @@ The app uses these collections:
 - `name`: string
 - `createdAt`: timestamp
 
-The app automatically creates the default family members if the collection is empty.
+If `family_members` is empty, the app adds a few default names.
 
-## 9. How the Firebase connection actually works
-
-Think of the setup like this:
-
-```text
-Your React app
-     │
-     │ Firebase Web SDK
-     ▼
-Firebase Authentication ──→ checks who is logged in
-     │
-     ▼
-Cloud Firestore ──────────→ restaurants / reviews / family_members
-     │
-     ▼
-Firestore Security Rules ─→ decides what authenticated users can do
-```
-
-The frontend does **not** directly connect to your database with a password.
-
-It uses Firebase's Web SDK:
-
-```ts
-initializeApp(firebaseConfig)
-initializeAuth(app, …)
-initializeFirestore(app, …)
-```
-
-The `.env` values identify your Firebase web app. Authentication gives the browser a signed-in user session, and Firestore Security Rules decide whether that user can read/write data.
-
-## 10. If you get common errors
-
-### `Missing Firebase environment variables`
-
-Check that `.env` exists in the project root and that every `VITE_FIREBASE_*` value is filled in.
-
-Restart Vite after changing `.env`.
-
-### `FirebaseError: Missing or insufficient permissions`
-
-Usually means:
-
-- user is not signed in, or
-- the account's UID is not listed in `firestore.rules`, or
-- Firestore rules were not deployed to the correct project.
-
-Run:
-
-```bash
-firebase use
-firebase deploy --only firestore:rules
-```
-
-### App works locally but not after deployment
-
-Make sure the same Firebase `.env` values are available during the production build. For Firebase Hosting, the easiest approach is to build locally after creating the correct `.env`, then deploy the resulting `dist` folder.
-
-## 11. Maps and place search
-
-No keys or accounts are needed:
-
-- **Map:** [OpenFreeMap](https://openfreemap.org), drawn by MapLibre inside Leaflet
-- **Search:** [Photon](https://photon.komoot.io), limited to Malaysia
-- **Address of a pin:** Nominatim
-
-All three are free public services using OpenStreetMap data, with no uptime guarantee. To switch one, change `src/components/streetLayer.ts` or `src/services/geocodingService.ts`, and the allowed hosts in `firebase.json`.
-
-If a place cannot be found, paste its coordinates or full link from Google Maps.
-
-## 12. Checks before deploying
-
-```bash
-npm run lint
-npm test
-npm run build
-```
-
-## Features
-
-- Firebase Authentication
-- Family member review system
-- Restaurant CRUD
-- Browser GPS location
-- Leaflet map with OpenFreeMap streets
-- Place search, and paste from Google Maps
-- Works offline for browsing
-- 1–5 star ratings
-- Individual reviews
-- Google Maps links
-- Food map
-- Search and sorting
-- Firestore security rules
+</details>

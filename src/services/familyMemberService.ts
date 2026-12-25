@@ -14,7 +14,7 @@ import { FamilyMember } from '../types';
 
 const COLLECTION_NAME = 'family_members';
 
-const DEFAULT_MEMBERS = ['Abang Amin', 'Aiman', 'Mak', 'Bapak'];
+const DEFAULT_MEMBERS = ['Ayah', 'Ibu', 'Kakak', 'Adik'];
 
 /** Adds the default names once, when the server confirms the list is empty (not when we are offline). */
 export const subscribeToFamilyMembers = (
