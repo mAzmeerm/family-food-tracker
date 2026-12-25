@@ -24,7 +24,7 @@ A private food journal for my family: the places we have eaten, where they are, 
 | Sign-in and data | Firebase Authentication, Cloud Firestore |
 | Photos | Cloudinary, resized on the phone before upload |
 | Map | Leaflet and MapLibre with [OpenFreeMap](https://openfreemap.org) |
-| Place search | [Photon](https://photon.komoot.io), and Nominatim for the address of a pin |
+| Place search | [Photon](https://photon.komoot.io), with Nominatim as backup and for the address of a pin |
 | Hosting | Vercel |
 
 Some details I cared about:

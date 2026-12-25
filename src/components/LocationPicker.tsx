@@ -3,7 +3,7 @@ import L from 'leaflet';
 import { Loader2, LocateFixed } from 'lucide-react';
 import { LocationCoordinates } from '../types';
 import { useGeolocation } from '../hooks/useGeolocation';
-import { PlaceSuggestion, reverseGeocode, searchPlaces } from '../services/geocodingService';
+import { PlaceSuggestion, reverseGeocode, searchPlaces, searchPlacesOnce } from '../services/geocodingService';
 import { parseLocation } from '../utils/helpers';
 import { createMap, pinIcon } from './leafletMap';
 
@@ -16,13 +16,15 @@ interface LocationPickerProps {
 const KUALA_LUMPUR: LocationCoordinates = { latitude: 3.139, longitude: 101.6869 };
 const CLOSE_ZOOM = 18;
 
-type Search = { state: 'idle' | 'searching' | 'none' | 'failed' } | { state: 'found'; places: PlaceSuggestion[] };
+type Search = { state: 'idle' | 'searching' | 'manual' | 'none' | 'failed' } | { state: 'found'; places: PlaceSuggestion[] };
 
 export const LocationPicker: React.FC<LocationPickerProps> = ({ initial, onPick }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
   const lookupRef = useRef(0);
+  const searchAbort = useRef(new AbortController());
+  const photonDown = useRef(false);
   const onPickRef = useRef(onPick);
   onPickRef.current = onPick;
 
@@ -79,25 +81,28 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({ initial, onPick 
     };
   }, []);
 
-  useEffect(() => {
-    const text = query.trim();
-    if (text.length < 3) {
-      setSearch({ state: 'idle' });
-      return;
+  const runSearch = async (find: typeof searchPlaces, ifItFails: 'manual' | 'failed') => {
+    const { signal } = searchAbort.current;
+    setSearch({ state: 'searching' });
+    try {
+      const center = mapRef.current!.getCenter();
+      const places = await find(query.trim(), { latitude: center.lat, longitude: center.lng }, signal);
+      if (!signal.aborted) setSearch(places.length ? { state: 'found', places } : { state: 'none' });
+    } catch (err) {
+      if (signal.aborted) return;
+      console.warn('Place search failed:', err);
+      if (ifItFails === 'manual') photonDown.current = true;
+      setSearch({ state: ifItFails });
     }
+  };
+
+  useEffect(() => {
     const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      setSearch({ state: 'searching' });
-      try {
-        const center = mapRef.current!.getCenter();
-        const places = await searchPlaces(text, { latitude: center.lat, longitude: center.lng }, controller.signal);
-        setSearch(places.length ? { state: 'found', places } : { state: 'none' });
-      } catch (err) {
-        if (controller.signal.aborted) return;
-        console.warn('Place search failed:', err);
-        setSearch({ state: 'failed' });
-      }
-    }, 350);
+    searchAbort.current = controller;
+    const ready = query.trim().length >= 3;
+    setSearch({ state: ready && photonDown.current ? 'manual' : 'idle' });
+    if (!ready || photonDown.current) return () => controller.abort();
+    const timer = setTimeout(() => runSearch(searchPlaces, 'manual'), 350);
     return () => {
       clearTimeout(timer);
       controller.abort();
@@ -149,10 +154,17 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({ initial, onPick 
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') e.preventDefault();
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          if (search.state === 'manual') runSearch(searchPlacesOnce, 'failed');
         }}
         className="field"
       />
+      {search.state === 'manual' && (
+        <button type="button" onClick={() => runSearch(searchPlacesOnce, 'failed')} className="btn mt-2 w-full">
+          Search for “{query.trim()}”
+        </button>
+      )}
       <div role="status">
         {search.state === 'searching' && <p className="mt-1.5 text-sm text-muted">Searching…</p>}
         {search.state === 'none' && (
@@ -178,7 +190,7 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({ initial, onPick 
               </li>
             ))}
           </ul>
-          <p className="mt-1 text-sm text-muted">Suggestions by Photon, from OpenStreetMap data</p>
+          <p className="mt-1 text-sm text-muted">Results from OpenStreetMap data</p>
         </>
       )}
 
