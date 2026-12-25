@@ -1,14 +1,12 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { User } from 'firebase/auth';
-import { subscribeToAuthChanges, loginWithEmail, logoutUser, createFamilyAccount, loginWithGoogle } from '../services/authService';
+import { subscribeToAuthChanges, loginWithEmail, logoutUser } from '../services/authService';
 
 interface AuthContextType {
   user: User | null;
   loading: boolean;
   error: string | null;
   login: (email: string, pass: string) => Promise<void>;
-  register: (email: string, pass: string) => Promise<void>;
-  signInWithGoogle: () => Promise<void>;
   logout: () => Promise<void>;
   clearError: () => void;
 }
@@ -39,26 +37,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
-  const register = async (email: string, pass: string) => {
-    setError(null);
-    try {
-      await createFamilyAccount(email, pass);
-    } catch (err: any) {
-      setError(err.message || 'Registration failed.');
-      throw err;
-    }
-  };
-
-  const signInWithGoogle = async () => {
-    setError(null);
-    try {
-      await loginWithGoogle();
-    } catch (err: any) {
-      setError(err.message || 'Google sign in failed.');
-      throw err;
-    }
-  };
-
   const logout = async () => {
     setError(null);
     try {
@@ -72,7 +50,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const clearError = () => setError(null);
 
   return (
-    <AuthContext.Provider value={{ user, loading, error, login, register, signInWithGoogle, logout, clearError }}>
+    <AuthContext.Provider value={{ user, loading, error, login, logout, clearError }}>
       {children}
     </AuthContext.Provider>
   );
