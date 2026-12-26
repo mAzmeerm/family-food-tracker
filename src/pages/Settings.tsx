@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { version } from '../../package.json';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { InstallButton } from '../components/InstallButton';
 import { toast, warnIfRefused } from '../components/Toast';
 import { useAuth } from '../hooks/useAuth';
 import { useRestaurants } from '../hooks/useRestaurants';
@@ -91,6 +92,8 @@ export const Settings: React.FC = () => {
         ))}
       </div>
       <p className="mt-2 text-sm text-muted">{t('Bahasa dan tema untuk peranti ini sahaja.', 'Language and theme apply to this device only.')}</p>
+
+      <InstallButton className="mt-6" />
 
       <h2 className="mt-10 text-xl font-bold">{t('Keluarga', 'Family')}</h2>
       <p className="mb-2 text-muted">{t('Nama yang boleh beri bintang.', 'The names that can give stars.')}</p>

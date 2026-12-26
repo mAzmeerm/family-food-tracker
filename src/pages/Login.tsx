@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { InstallButton } from '../components/InstallButton';
 import { Logo } from '../components/Logo';
 import { useAuth } from '../hooks/useAuth';
 import { t } from '../utils/settings';
@@ -83,6 +84,7 @@ export const Login: React.FC = () => {
           {authLoading ? t('Log masuk…', 'Signing in…') : t('Log masuk', 'Sign in')}
         </button>
       </form>
+      <InstallButton className="mt-3" />
     </main>
   );
 };
