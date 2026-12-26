@@ -1,20 +1,22 @@
-# Family Food Tracker
+# Jejak Makan
 
-A private food journal for my family: the places we have eaten, where they are, and what each of us thought.
+A private food journal for my family: the places we have eaten, where they are, and what each of us thought. It also helps us decide where to eat next. The app itself is in Malay.
 
-| Home | Place and reviews | Add a review | Map |
+| Where to eat | Place and reviews | Record a visit | Map |
 |---|---|---|---|
-| ![List of places with photos and ratings](docs/home.png) | ![A place with its family reviews](docs/details.png) | ![Choosing a reviewer and a star rating](docs/review.png) | ![A selected place on the map](docs/map.png) |
+| ![Three suggestions above the list of places](docs/home.png) | ![A place with its family reviews](docs/details.png) | ![Star ratings for the whole family on one screen](docs/review.png) | ![The same places on a map](docs/map.png) |
 
 > **There is no public demo.** The app holds my family's own data, so only our account can open it. The screenshots use made-up places and reviews.
 
 ## What it does
 
+- Suggest three places to discuss, each with a reason
+- Sort by nearest, best liked, longest since the last visit, or still to try
+- Record one visit for the whole family on one screen
 - Save a place with photos, an address and an exact map pin
 - Find places by name, paste a location from Google Maps, or use GPS
-- Rate and review as any family member, with a live family average
-- Search, sort and see everything on one map
-- Install it on a phone and browse offline
+- See a family average that counts each person's latest review once
+- Install it on a phone, and browse and record without a signal
 
 ## How it is built
 
@@ -31,6 +33,7 @@ Some details I cared about:
 
 - **Private by rule, not by hiding buttons.** Firestore rules accept only the family account and check every field that is written. Security headers limit where code and data can load from.
 - **One live copy of the data.** All pages share it and it stays on the device, so moving between pages does not download it again.
+- **Saving never waits for the signal.** Records are kept on the phone and sync later. Photos still need the internet.
 - **Accurate pins.** The tip of the pin is the saved point, and the address follows the pin unless you typed your own.
 - **Free to run.** The map and search need no keys, and everything else fits in free plans.
 
@@ -63,7 +66,8 @@ If you change the map or search provider, also update the allowed hosts in `verc
 | Problem | Check |
 |---|---|
 | `Missing Firebase environment variables` | `.env` is filled in, then restart Vite. On Vercel, check the environment variables and redeploy |
-| "This account can't open the food journal" | The account's UID is in `firestore.rules`, and the rules are deployed to the right project |
+| "Akaun ini tak boleh buka Jejak Makan" | The account's UID is in `firestore.rules`, and the rules are deployed to the right project |
+| A new place or review is refused after saving | Deploy the latest `firestore.rules` before the app |
 | A place cannot be found | Paste its coordinates or full link from Google Maps |
 
 <details>
@@ -75,6 +79,7 @@ If you change the map or search provider, also update the allowed hosts in `verc
 - `latitude`: number
 - `longitude`: number
 - `address`: string | null
+- `status`: `"want"` for a place still to try | null
 - `imageUrl`: string | null (older records)
 - `photos`: list of photo URLs, up to 6 in the app
 - `createdAt`: timestamp
@@ -87,6 +92,7 @@ If you change the map or search provider, also update the allowed hosts in `verc
 - `memberName`: string
 - `rating`: number from 1–5
 - `feedback`: string
+- `visitedAt`: timestamp, the day of the meal (missing on older reviews)
 - `createdAt`: timestamp
 - `updatedAt`: timestamp
 

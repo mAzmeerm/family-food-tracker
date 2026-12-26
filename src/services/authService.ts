@@ -13,17 +13,17 @@ export const loginWithEmail = async (email: string, password: string): Promise<U
     return userCredential.user;
   } catch (error) {
     const authError = error as AuthError;
-    let message = 'Failed to sign in. Please check your credentials.';
+    let message = 'Tak dapat log masuk. Cuba lagi.';
     if (authError.code === 'auth/user-not-found' || authError.code === 'auth/wrong-password' || authError.code === 'auth/invalid-credential') {
-      message = 'Invalid email or password.';
+      message = 'Emel atau kata laluan salah.';
     } else if (authError.code === 'auth/invalid-email') {
-      message = 'Please enter a valid email address.';
+      message = 'Emel tak sah.';
     } else if (authError.code === 'auth/too-many-requests') {
-      message = 'Too many failed login attempts. Please try again later.';
+      message = 'Terlalu banyak cubaan. Cuba lagi nanti.';
     } else if (authError.code === 'auth/operation-not-allowed') {
-      message = 'Email sign-in is turned off for this app in Firebase.';
-    } else if (authError.message) {
-      message = authError.message;
+      message = 'Log masuk emel dimatikan untuk app ini di Firebase.';
+    } else if (authError.code === 'auth/network-request-failed') {
+      message = 'Tiada sambungan internet. Semak dan cuba lagi.';
     }
     throw new Error(message);
   }
@@ -34,7 +34,7 @@ export const logoutUser = async (): Promise<void> => {
     await signOut(auth);
   } catch (error) {
     console.error('Error signing out:', error);
-    throw new Error('Failed to sign out. Please try again.');
+    throw new Error('Tak dapat log keluar. Cuba lagi.');
   }
 
   try {

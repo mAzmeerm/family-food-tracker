@@ -11,7 +11,10 @@ const vite = await createServer({
   logLevel: 'error',
 });
 after(() => vite.close());
-const { photoUrl, parseLocation, getGoogleMapsUrl, calculateAverageRating } =
+const {
+  photoUrl, parseLocation, getDirectionsUrl, calculateAverageRating,
+  latestByMember, describeFans, distanceKm, formatDistance, timeAgo, filterPlaces, suggestPlaces,
+} =
   await vite.ssrLoadModule('/src/utils/helpers.ts');
 
 test('photoUrl resizes Cloudinary photos only', () => {
@@ -22,10 +25,10 @@ test('photoUrl resizes Cloudinary photos only', () => {
   assert.equal(photoUrl('https://example.com/a.jpg', 640), 'https://example.com/a.jpg');
 });
 
-test('Google Maps link opens the exact pin', () => {
+test('directions go to the exact pin', () => {
   assert.equal(
-    getGoogleMapsUrl(3.0738, 101.5183),
-    'https://www.google.com/maps/search/?api=1&query=3.0738,101.5183'
+    getDirectionsUrl(3.0738, 101.5183),
+    'https://www.google.com/maps/dir/?api=1&destination=3.0738,101.5183'
   );
 });
 
@@ -54,4 +57,137 @@ test('average ignores invalid ratings', () => {
     average: 4.3,
     count: 3,
   });
+});
+
+const at = (iso) => ({ seconds: Date.parse(iso) / 1000 });
+const review = (memberId, rating, day, extra = {}) => ({
+  id: `${memberId}${day}`, restaurantId: 'x', memberId, memberName: memberId, rating, feedback: '', createdAt: at(day), ...extra,
+});
+
+test('only the latest visit of each person counts', () => {
+  const latest = latestByMember([
+    review('Ayah', 2, '2026-01-01'),
+    review('Ayah', 5, '2026-03-01'),
+    review('Ibu', 3, '2026-02-01'),
+    // Written last, but about an older meal.
+    review('Ibu', 1, '2026-04-01', { visitedAt: at('2026-01-15') }),
+  ]);
+  assert.deepEqual(latest.map((r) => [r.memberId, r.rating]), [['Ayah', 5], ['Ibu', 3]]);
+});
+
+test('fans are named from ratings of 4 or more', () => {
+  const day = '2026-01-01';
+  assert.equal(describeFans([]), '');
+  assert.equal(describeFans([review('Ayah', 3, day)]), '');
+  assert.equal(describeFans([review('Ayah', 5, day), review('Ibu', 2, day)]), 'Ayah paling suka');
+  assert.equal(describeFans([review('Ayah', 5, day), review('Ibu', 4, day)]), 'Semua suka');
+  const three = ['Ibu', 'Kakak', 'Adik'].map((name) => review(name, 5, day));
+  assert.equal(describeFans([...three, review('Ayah', 3, day)]), 'Ibu, Kakak dan Adik paling suka');
+});
+
+test('distance and time read naturally', () => {
+  const km = distanceKm({ latitude: 3.139, longitude: 101.6869 }, { latitude: 5.4141, longitude: 100.3288 });
+  assert.ok(km > 290 && km < 298, String(km));
+  assert.equal(formatDistance(0), '10 m');
+  assert.equal(formatDistance(0.84), '840 m');
+  assert.equal(formatDistance(1.44), '1.4 km');
+  assert.equal(formatDistance(12.6), '13 km');
+  const now = new Date(2026, 5, 20, 1).getTime();
+  const ago = (days) => timeAgo(new Date(2026, 5, 20 - days, 23).getTime(), now);
+  assert.deepEqual([ago(0), ago(1), ago(9), ago(21), ago(120)], ['hari ini', 'semalam', '9 hari lepas', '3 minggu lepas', '4 bulan lepas']);
+});
+
+const NOW = Date.parse('2026-06-20');
+const place = (id, rating, daysAgo, latitude, extra = {}) => ({
+  id, name: id, address: null, latitude, longitude: 101, averageRating: rating,
+  reviewCount: rating ? 1 : 0, lastVisit: rating ? NOW - daysAgo * 864e5 : 0, fans: '', ...extra,
+});
+const PLACES = [
+  place('jauh', 4.8, 100, 4),
+  place('dekat', 3.5, 30, 3.001),
+  place('semalam', 5, 1, 3),
+  place('cuba', null, 0, 3.5, { status: 'want' }),
+  place('lama', 4, 300, 3.8),
+];
+const HERE = { latitude: 3, longitude: 101 };
+const ids = (list) => list.map((p) => p.id);
+
+test('filters order the list and never change the original', () => {
+  const before = ids(PLACES);
+  assert.deepEqual(ids(filterPlaces(PLACES, 'near', '', HERE)), ['semalam', 'dekat', 'cuba', 'lama', 'jauh']);
+  assert.deepEqual(ids(filterPlaces(PLACES, 'loved', '', null)), ['semalam', 'jauh', 'lama', 'dekat', 'cuba']);
+  assert.deepEqual(ids(filterPlaces(PLACES, 'overdue', '', null)), ['lama', 'jauh', 'dekat', 'semalam']);
+  assert.deepEqual(ids(filterPlaces(PLACES, 'want', '', null)), ['cuba']);
+  assert.deepEqual(ids(filterPlaces(PLACES, 'loved', ' JAU ', null)), ['jauh']);
+  assert.deepEqual(ids(PLACES), before);
+});
+
+test('suggestions are different places, with reasons, and skip last night', () => {
+  const three = suggestPlaces(PLACES, HERE, NOW);
+  assert.deepEqual(three.map((s) => s.place.id), ['dekat', 'jauh', 'cuba']);
+  assert.ok(three.every((s) => s.reason));
+  assert.deepEqual(suggestPlaces(PLACES, null, NOW).map((s) => s.place.id), ['jauh', 'cuba', 'lama']);
+  assert.deepEqual(suggestPlaces([PLACES[2]], null, NOW).map((s) => s.place.id), ['semalam']);
+  assert.deepEqual(suggestPlaces([], HERE, NOW), []);
+});
+
+test('a wanted place that has been reviewed is no longer wanted', () => {
+  assert.deepEqual(filterPlaces([place('x', 4, 3, 3, { status: 'want' })], 'want', '', null), []);
+});
+
+test('a save the server never accepted becomes a draft again', async () => {
+  globalThis.localStorage = new Proxy({}, {
+    get: (store, key) => ({
+      getItem: (k) => store[k] ?? null,
+      setItem: (k, v) => { store[k] = v; },
+      removeItem: (k) => { delete store[k]; },
+    })[key] ?? store[key],
+  });
+  const drafts = await vite.ssrLoadModule('/src/utils/drafts.ts');
+  const never = new Promise(() => {});
+  const send = (docId, draftKey, extra, saved = never) =>
+    drafts.keepUntilSaved({ docId, draftKey, value: docId, path: `/${docId}`, ...extra }, saved);
+  const settle = (server) => drafts.settleSent(drafts.readSentKeys(), (id) => server[id] ?? null);
+  const settled = () => new Promise((resolve) => setTimeout(resolve));
+
+  // Something new: refused when the server does not have it.
+  send('added', 'record:a');
+  send('refused', 'record:b');
+  send('blocked', 'record:c');
+  drafts.writeDraft('record:c', 'newer');
+  assert.equal(settle({ added: 5 }), '/refused');
+  assert.deepEqual(['a', 'b', 'c'].map((k) => drafts.readDraft(`record:${k}`)), [null, 'refused', 'newer']);
+  assert.deepEqual(drafts.readSentKeys(), ['sent:blocked:record']);
+  drafts.clearDrafts();
+  assert.deepEqual(Object.keys(localStorage), []);
+
+  // An edit: refused when the server's copy has not changed. A deleted record has nothing to edit.
+  send('same', 'place:same', { before: 5 });
+  send('changed', 'place:changed', { before: 5 });
+  send('deleted', 'place:deleted', { before: 5 });
+  send('undated', 'review:undated', { before: 0 });
+  assert.equal(settle({ same: 5, changed: 6, undated: 0 }), '/same');
+  assert.deepEqual(
+    ['place:same', 'place:changed', 'place:deleted', 'review:undated'].map(drafts.readDraft),
+    ['same', null, null, 'undated']
+  );
+  assert.deepEqual(drafts.readSentKeys(), []);
+  drafts.clearDrafts();
+
+  // Edited before the first save got an answer: it has to be added again, with the later text.
+  send('x', 'place:new', { path: '/add' });
+  send('x', 'place:x', { path: '/edit', before: 7, value: 'later' });
+  assert.equal(settle({}), '/add');
+  assert.equal(drafts.readDraft('place:new'), 'later');
+  drafts.clearDrafts();
+
+  // While the app is open, the answer settles it. An earlier answer leaves a later save alone.
+  send('live', 'place:live', { before: 1 }, Promise.reject(new Error('no')));
+  send('twice', 'place:twice', { before: 1 }, Promise.resolve());
+  send('twice', 'place:twice', { before: 2, value: 'second' });
+  await settled();
+  assert.equal(drafts.readDraft('place:live'), 'live');
+  assert.deepEqual(drafts.readSentKeys(), ['sent:twice:place']);
+  assert.equal(settle({ twice: 1 }), '/twice');
+  assert.equal(drafts.readDraft('place:twice'), 'second');
 });

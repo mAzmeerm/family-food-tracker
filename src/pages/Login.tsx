@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Utensils } from 'lucide-react';
+import { Logo } from '../components/Logo';
 import { useAuth } from '../hooks/useAuth';
 
 export const Login: React.FC = () => {
@@ -26,7 +26,7 @@ export const Login: React.FC = () => {
     e.preventDefault();
 
     if (!email.trim() || !password) {
-      setErrorMessage('Please provide both email and password.');
+      setErrorMessage('Isi emel dan kata laluan.');
       return;
     }
 
@@ -38,7 +38,7 @@ export const Login: React.FC = () => {
       navigate(from, { replace: true });
     } catch (err: any) {
       setErrorMessage(
-        err.message || 'Authentication failed. Please check your credentials.'
+        err.message || 'Tak dapat log masuk. Cuba lagi.'
       );
     } finally {
       setAuthLoading(false);
@@ -47,14 +47,12 @@ export const Login: React.FC = () => {
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center px-4 py-10">
-      <span className="grid size-14 place-items-center rounded-2xl bg-brand text-white">
-        <Utensils className="size-7" aria-hidden="true" />
-      </span>
-      <h1 className="mt-5 text-3xl font-bold tracking-tight">Family Food Tracker</h1>
-      <p className="mt-1 text-muted">Sign in with the family account.</p>
+      <Logo className="size-16" />
+      <h1 className="mt-5 text-3xl font-bold tracking-tight">Jejak Makan</h1>
+      <p className="mt-1 text-muted">Log masuk dengan akaun keluarga.</p>
 
       <form onSubmit={handleSubmit}>
-        <label htmlFor="family-email-input" className="label">Email</label>
+        <label htmlFor="family-email-input" className="label">Emel</label>
         <input
           id="family-email-input"
           name="email"
@@ -66,7 +64,7 @@ export const Login: React.FC = () => {
           className="field"
         />
 
-        <label htmlFor="family-password-input" className="label">Password</label>
+        <label htmlFor="family-password-input" className="label">Kata laluan</label>
         <input
           id="family-password-input"
           name="password"
@@ -81,7 +79,7 @@ export const Login: React.FC = () => {
         {errorMessage && <p role="alert" className="error mt-4">{errorMessage}</p>}
 
         <button type="submit" disabled={authLoading} className="btn btn-primary mt-6 w-full">
-          {authLoading ? 'Signing in…' : 'Sign in'}
+          {authLoading ? 'Log masuk…' : 'Log masuk'}
         </button>
       </form>
     </main>

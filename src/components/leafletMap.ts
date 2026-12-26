@@ -20,7 +20,7 @@ export const createMap = (container: HTMLElement, center: L.LatLngExpression, zo
   let note: HTMLElement | null = null;
   const showNote = () => {
     note ??= L.DomUtil.create('p', 'map-note', container);
-    note.textContent = 'The street map couldn’t load. Your pins are still in the right place.';
+    note.textContent = 'Peta jalan tak dapat dimuatkan. Pin kau masih di tempat yang betul.';
   };
 
   let removed = false;

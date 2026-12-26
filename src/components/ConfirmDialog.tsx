@@ -34,11 +34,11 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   return (
     <Modal title={title} onClose={onCancel} busy={busy}>
       <p className="mt-2 mb-5">{message}</p>
-      {failed && <p role="alert" className="error mb-4">That didn’t work. Check your connection and try again.</p>}
+      {failed && <p role="alert" className="error mb-4">Tak berjaya. Semak internet dan cuba lagi.</p>}
       <div className="grid gap-2 sm:grid-cols-2">
-        <button type="button" onClick={onCancel} disabled={busy} className="btn sm:order-first">Cancel</button>
+        <button type="button" onClick={onCancel} disabled={busy} className="btn sm:order-first">Batal</button>
         <button type="button" onClick={handleConfirm} disabled={busy} className="btn btn-danger order-first sm:order-last">
-          {busy ? 'Please wait…' : confirmText}
+          {busy ? 'Tunggu sebentar…' : confirmText}
         </button>
       </div>
     </Modal>

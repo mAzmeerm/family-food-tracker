@@ -16,9 +16,10 @@ export default defineConfig(() => {
         workbox: { globIgnores: ["**/streetLayer-*"] },
 
         manifest: {
-          name: "Family Food Tracker",
-          short_name: "Family Food",
-          description: "Private family food journal and restaurant tracker",
+          name: "Jejak Makan",
+          short_name: "Jejak Makan",
+          description: "Jurnal makan keluarga: pilih tempat, pergi, rekod",
+          lang: "ms",
           theme_color: "#c23a05",
           background_color: "#ffffff",
           display: "standalone",
@@ -35,6 +36,13 @@ export default defineConfig(() => {
               src: "/pwa-512x512.png",
               sizes: "512x512",
               type: "image/png",
+            },
+            {
+              // Full colour to the edges, so Android can cut its own shape.
+              src: "/pwa-maskable-512x512.png",
+              sizes: "512x512",
+              type: "image/png",
+              purpose: "maskable",
             },
           ],
         },
