@@ -17,7 +17,7 @@ A private food journal for my family: the places we have eaten, where they are, 
 - Find places by name, paste a location from Google Maps, or use GPS
 - See a family average that counts each person's latest review once
 - Choose the language and a light or dark theme on each device
-- Install it on a phone from the sign-in or settings page, and browse and record without a signal
+- Install it on a phone from the sign-in, home or settings page, and browse and record without a signal
 
 ## How it is built
 

@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { List, MapPin } from 'lucide-react';
+import { InstallButton } from '../components/InstallButton';
 import { Loading } from '../components/Loading';
 import { PlaceRow } from '../components/PlaceRow';
 import { useRestaurants } from '../hooks/useRestaurants';
@@ -46,6 +47,7 @@ export const Home: React.FC = () => {
         <h1 className="text-2xl font-bold">{t('Belum ada tempat', 'No places yet')}</h1>
         <p className="mt-2 mb-5 text-muted">{t('Tambah tempat pertama yang keluarga kau pernah makan, atau nak cuba.', 'Add the first place your family has eaten at, or wants to try.')}</p>
         <Link to="/add-restaurant" className="btn btn-primary">{t('Tambah tempat', 'Add a place')}</Link>
+        <InstallButton className="mt-8 md:hidden" />
       </div>
     );
   }
@@ -58,6 +60,7 @@ export const Home: React.FC = () => {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-5 md:px-6 md:py-8">
+      <InstallButton className="mb-4 md:hidden" />
       <h1 className="text-3xl font-bold tracking-tight">{t('Nak makan mana?', 'Where shall we eat?')}</h1>
 
       <input
