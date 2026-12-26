@@ -26,7 +26,7 @@ export const Modal: React.FC<ModalProps> = ({ title, onClose, busy = false, chil
         e.preventDefault();
         if (!busy) onClose();
       }}
-      className="mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-ink sm:m-auto sm:max-w-md sm:rounded-3xl sm:p-6"
+      className="mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl border border-hairline bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-ink sm:m-auto sm:max-w-md sm:rounded-3xl sm:p-6"
     >
       <h2 id={titleId} className="text-2xl font-bold tracking-tight">{title}</h2>
       {children}

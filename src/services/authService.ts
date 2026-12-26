@@ -6,6 +6,7 @@ import {
   AuthError
 } from 'firebase/auth';
 import { auth, clearLocalData } from './firebase';
+import { t } from '../utils/settings';
 
 export const loginWithEmail = async (email: string, password: string): Promise<User> => {
   try {
@@ -13,17 +14,17 @@ export const loginWithEmail = async (email: string, password: string): Promise<U
     return userCredential.user;
   } catch (error) {
     const authError = error as AuthError;
-    let message = 'Tak dapat log masuk. Cuba lagi.';
+    let message = t('Tak dapat log masuk. Cuba lagi.', 'Couldn’t sign in. Try again.');
     if (authError.code === 'auth/user-not-found' || authError.code === 'auth/wrong-password' || authError.code === 'auth/invalid-credential') {
-      message = 'Emel atau kata laluan salah.';
+      message = t('Emel atau kata laluan salah.', 'Wrong email or password.');
     } else if (authError.code === 'auth/invalid-email') {
-      message = 'Emel tak sah.';
+      message = t('Emel tak sah.', 'That email isn’t valid.');
     } else if (authError.code === 'auth/too-many-requests') {
-      message = 'Terlalu banyak cubaan. Cuba lagi nanti.';
+      message = t('Terlalu banyak cubaan. Cuba lagi nanti.', 'Too many tries. Try again later.');
     } else if (authError.code === 'auth/operation-not-allowed') {
-      message = 'Log masuk emel dimatikan untuk app ini di Firebase.';
+      message = t('Log masuk emel dimatikan untuk app ini di Firebase.', 'Email sign-in is turned off for this app in Firebase.');
     } else if (authError.code === 'auth/network-request-failed') {
-      message = 'Tiada sambungan internet. Semak dan cuba lagi.';
+      message = t('Tiada sambungan internet. Semak dan cuba lagi.', 'No internet connection. Check it and try again.');
     }
     throw new Error(message);
   }
@@ -34,7 +35,7 @@ export const logoutUser = async (): Promise<void> => {
     await signOut(auth);
   } catch (error) {
     console.error('Error signing out:', error);
-    throw new Error('Tak dapat log keluar. Cuba lagi.');
+    throw new Error(t('Tak dapat log keluar. Cuba lagi.', 'Couldn’t log out. Try again.'));
   }
 
   try {

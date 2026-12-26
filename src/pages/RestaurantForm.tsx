@@ -11,6 +11,7 @@ import { addRestaurant, updateRestaurant } from '../services/restaurantService';
 import { LocationCoordinates, Restaurant } from '../types';
 import { keepUntilSaved } from '../utils/drafts';
 import { toMillis } from '../utils/helpers';
+import { t } from '../utils/settings';
 
 export const AddRestaurant: React.FC = () => <RestaurantForm />;
 
@@ -55,11 +56,11 @@ const RestaurantForm: React.FC<{ restaurant?: Restaurant }> = ({ restaurant }) =
     }));
 
   const blocker = uploading
-    ? 'Tunggu gambar siap dimuat naik'
+    ? t('Tunggu gambar siap dimuat naik', 'Wait for the photos to upload')
     : !name.trim()
-      ? 'Isi nama untuk simpan'
+      ? t('Isi nama untuk simpan', 'Add a name to save')
       : !coords
-        ? 'Tetapkan lokasi untuk simpan'
+        ? t('Tetapkan lokasi untuk simpan', 'Set the location to save')
         : '';
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -89,11 +90,11 @@ const RestaurantForm: React.FC<{ restaurant?: Restaurant }> = ({ restaurant }) =
       },
       saved,
     );
-    warnIfRefused(saved, `${name.trim()} ditolak. Drafnya masih ada.`, {
-      label: 'Buka',
+    warnIfRefused(saved, t(`${name.trim()} ditolak. Drafnya masih ada.`, `${name.trim()} was refused. The draft is still here.`), {
+      label: t('Buka', 'Open'),
       run: () => navigate(path),
     });
-    toast(want && added ? 'Masuk senarai nak cuba' : 'Tempat disimpan');
+    toast(want && added ? t('Masuk senarai nak cuba', 'Added to places to try') : t('Tempat disimpan', 'Place saved'));
     if (added) setSavedId(added.id);
     else goBack();
   };
@@ -101,11 +102,11 @@ const RestaurantForm: React.FC<{ restaurant?: Restaurant }> = ({ restaurant }) =
   return (
     <form key={formKey} onSubmit={handleSubmit} className="mx-auto w-full max-w-2xl px-4 py-4">
       <BackButton fallback={restaurant ? `/restaurant/${restaurant.id}` : '/'} />
-      <h1 className="mt-3 text-3xl font-bold tracking-tight">{restaurant ? 'Edit tempat' : 'Tempat baru'}</h1>
+      <h1 className="mt-3 text-3xl font-bold tracking-tight">{restaurant ? t('Edit tempat', 'Edit place') : t('Tempat baru', 'New place')}</h1>
 
       {restored && (
         <div className="notice mt-3 flex items-center justify-between gap-3">
-          <p>Draf kau yang tadi dibuka semula.</p>
+          <p>{t('Draf kau yang tadi dibuka semula.', 'Your earlier draft was reopened.')}</p>
           <button
             type="button"
             onClick={() => {
@@ -114,17 +115,17 @@ const RestaurantForm: React.FC<{ restaurant?: Restaurant }> = ({ restaurant }) =
             }}
             className="btn shrink-0"
           >
-            Mula semula
+            {t('Mula semula', 'Start over')}
           </button>
         </div>
       )}
 
-      <label htmlFor="restaurant-name" className="label">Nama</label>
+      <label htmlFor="restaurant-name" className="label">{t('Nama', 'Name')}</label>
       <input
         id="restaurant-name"
         maxLength={200}
         autoComplete="off"
-        placeholder="Apa nama tempat ni?"
+        placeholder={t('Apa nama tempat ni?', 'What is this place called?')}
         value={name}
         onChange={(e) => change({ name: e.target.value })}
         className="field"
@@ -132,22 +133,22 @@ const RestaurantForm: React.FC<{ restaurant?: Restaurant }> = ({ restaurant }) =
 
       {!restaurant?.reviewCount && (
         <>
-          <p className="label">Dah pergi?</p>
-          <div role="group" aria-label="Dah pergi?" className="flex gap-2">
-            <button type="button" aria-pressed={!want} onClick={() => change({ want: false })} className="btn">Dah pergi</button>
-            <button type="button" aria-pressed={want} onClick={() => change({ want: true })} className="btn">Nak cuba</button>
+          <p className="label">{t('Dah pergi?', 'Been there?')}</p>
+          <div role="group" aria-label={t('Dah pergi?', 'Been there?')} className="flex gap-2">
+            <button type="button" aria-pressed={!want} onClick={() => change({ want: false })} className="btn">{t('Dah pergi', 'Been there')}</button>
+            <button type="button" aria-pressed={want} onClick={() => change({ want: true })} className="btn">{t('Nak cuba', 'Want to try')}</button>
           </div>
         </>
       )}
 
       <LocationPicker initial={coords ?? undefined} onPick={handlePick} />
 
-      <label htmlFor="restaurant-address" className="label">Alamat</label>
+      <label htmlFor="restaurant-address" className="label">{t('Alamat', 'Address')}</label>
       <input
         id="restaurant-address"
         maxLength={1000}
         autoComplete="off"
-        placeholder="Diisi sendiri daripada pin"
+        placeholder={t('Diisi sendiri daripada pin', 'Filled in from the pin')}
         value={address}
         onChange={(e) => change({ address: e.target.value, addressTyped: Boolean(e.target.value.trim()) })}
         className="field"
@@ -161,7 +162,7 @@ const RestaurantForm: React.FC<{ restaurant?: Restaurant }> = ({ restaurant }) =
       />
 
       <button type="submit" disabled={Boolean(blocker || savedId)} aria-describedby="save-hint" className="btn btn-primary mt-6 w-full">
-        {restaurant || want ? 'Simpan' : 'Simpan dan beri bintang'}
+        {restaurant || want ? t('Simpan', 'Save') : t('Simpan dan beri bintang', 'Save and give stars')}
       </button>
       <p id="save-hint" className="mt-2 min-h-5 text-center text-sm text-muted">{blocker}</p>
       <button
@@ -172,7 +173,7 @@ const RestaurantForm: React.FC<{ restaurant?: Restaurant }> = ({ restaurant }) =
         }}
         className="btn mt-1 w-full"
       >
-        Batal
+        {t('Batal', 'Cancel')}
       </button>
     </form>
   );

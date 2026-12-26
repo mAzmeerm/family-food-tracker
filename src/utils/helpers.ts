@@ -1,4 +1,5 @@
 import type { LocationCoordinates, PlaceFilter, Restaurant, Review } from '../types';
+import { t } from './settings';
 
 /** Firestore Timestamp (or nothing yet) to milliseconds. */
 export const toMillis = (timestamp: any): number =>
@@ -7,7 +8,7 @@ export const toMillis = (timestamp: any): number =>
 export const formatDate = (timestamp: any): string => {
   const millis = toMillis(timestamp);
   if (!millis) return '';
-  return new Intl.DateTimeFormat('ms-MY', {
+  return new Intl.DateTimeFormat(t('ms-MY', 'en-GB'), {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
@@ -74,9 +75,10 @@ export const latestByMember = (reviews: Review[]): Review[] => {
 export const describeFans = (latest: Review[]): string => {
   const best = Math.max(0, ...latest.map((r) => r.rating));
   if (best < 4) return '';
-  if (latest.length > 1 && latest.every((r) => r.rating >= 4)) return 'Semua suka';
+  if (latest.length > 1 && latest.every((r) => r.rating >= 4)) return t('Semua suka', 'Everyone likes it');
   const names = latest.filter((r) => r.rating === best).map((r) => r.memberName);
-  return `${new Intl.ListFormat('ms').format(names)} paling suka`;
+  const list = new Intl.ListFormat(t('ms', 'en-GB')).format(names);
+  return t(`${list} paling suka`, `${list} ${names.length > 1 ? 'like' : 'likes'} it most`);
 };
 
 export const distanceKm = (a: LocationCoordinates, b: LocationCoordinates): number => {
@@ -95,12 +97,13 @@ const startOfDay = (millis: number) => new Date(millis).setHours(0, 0, 0, 0);
 
 export const timeAgo = (millis: number, now = Date.now()): string => {
   const days = Math.round((startOfDay(now) - startOfDay(millis)) / DAY);
-  if (days <= 0) return 'hari ini';
-  if (days === 1) return 'semalam';
-  if (days < 14) return `${days} hari lepas`;
-  if (days < 60) return `${Math.round(days / 7)} minggu lepas`;
-  if (days < 365) return `${Math.round(days / 30)} bulan lepas`;
-  return `${Math.floor(days / 365)} tahun lepas`;
+  if (days <= 0) return t('hari ini', 'today');
+  if (days === 1) return t('semalam', 'yesterday');
+  if (days < 14) return t(`${days} hari lepas`, `${days} days ago`);
+  if (days < 60) return t(`${Math.round(days / 7)} minggu lepas`, `${Math.round(days / 7)} weeks ago`);
+  if (days < 365) return t(`${Math.round(days / 30)} bulan lepas`, `${Math.round(days / 30)} months ago`);
+  const years = Math.floor(days / 365);
+  return t(`${years} tahun lepas`, years === 1 ? '1 year ago' : `${years} years ago`);
 };
 
 export const isWanted = (place: Restaurant): boolean => place.status === 'want' && !place.reviewCount;
@@ -114,6 +117,7 @@ export const filterPlaces = (
   const text = query.toLowerCase().trim();
   const found = places.filter((p) => `${p.name} ${p.address ?? ''}`.toLowerCase().includes(text));
   if (filter === 'want') return found.filter(isWanted);
+  if (filter === 'recent') return found.filter((p) => p.lastVisit).sort((a, b) => b.lastVisit! - a.lastVisit!);
   if (filter === 'overdue') return found.filter((p) => p.lastVisit).sort((a, b) => a.lastVisit! - b.lastVisit!);
   if (filter === 'near' && here) return found.sort((a, b) => distanceKm(here, a) - distanceKm(here, b));
   return found.sort((a, b) => (b.averageRating ?? 0) - (a.averageRating ?? 0));
@@ -131,12 +135,12 @@ export const suggestPlaces = (
   const good = pool.filter((p) => (p.averageRating ?? 0) >= 3 || !p.reviewCount);
 
   const loved = filterPlaces(good.filter((p) => p.reviewCount), 'loved', '', here);
-  const reasonLoved = (p: Restaurant) => [`Skor ${p.averageRating!.toFixed(1)}`, p.fans].filter(Boolean).join(', ');
+  const reasonLoved = (p: Restaurant) => [`${t('Skor', 'Scores')} ${p.averageRating!.toFixed(1)}`, p.fans].filter(Boolean).join(', ');
   const ideas: [Restaurant[], (p: Restaurant) => string][] = [
-    [here ? filterPlaces(good, 'near', '', here).slice(0, 1) : [], (p) => `Paling dekat, ${formatDistance(distanceKm(here!, p))}`],
+    [here ? filterPlaces(good, 'near', '', here).slice(0, 1) : [], (p) => `${t('Paling dekat', 'Nearest')}, ${formatDistance(distanceKm(here!, p))}`],
     [loved.slice(0, 1), reasonLoved],
-    [filterPlaces(good, 'want', '', here).slice(0, 1), () => 'Nak cuba, belum pernah pergi'],
-    [filterPlaces(good, 'overdue', '', here), (p) => `Kali terakhir ${timeAgo(p.lastVisit!, now)}`],
+    [filterPlaces(good, 'want', '', here).slice(0, 1), () => t('Nak cuba, belum pernah pergi', 'To try, not visited yet')],
+    [filterPlaces(good, 'overdue', '', here), (p) => `${t('Kali terakhir', 'Last visit')} ${timeAgo(p.lastVisit!, now)}`],
   ];
 
   const chosen: { place: Restaurant; reason: string }[] = [];

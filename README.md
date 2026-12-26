@@ -1,6 +1,6 @@
 # Jejak Makan
 
-A private food journal for my family: the places we have eaten, where they are, and what each of us thought. It also helps us decide where to eat next. The app itself is in Malay.
+A private food journal for my family: the places we have eaten, where they are, and what each of us thought. It also helps us decide where to eat next. The app is in Malay or English.
 
 | Where to eat | Place and reviews | Record a visit | Map |
 |---|---|---|---|
@@ -11,11 +11,12 @@ A private food journal for my family: the places we have eaten, where they are, 
 ## What it does
 
 - Suggest three places to discuss, each with a reason
-- Sort by nearest, best liked, longest since the last visit, or still to try
+- Sort by nearest, best liked, most recent visit, longest since the last visit, or still to try
 - Record one visit for the whole family on one screen
 - Save a place with photos, an address and an exact map pin
 - Find places by name, paste a location from Google Maps, or use GPS
 - See a family average that counts each person's latest review once
+- Choose the language and a light or dark theme on each device
 - Install it on a phone, and browse and record without a signal
 
 ## How it is built
@@ -49,7 +50,7 @@ This repo is set up for one family. To use it for yours, create your own Firebas
 6. Deploy the rules: `firebase deploy --only firestore`.
 7. Run `npm run dev` and open `http://localhost:3000`.
 
-Before changing the live app:
+Before changing the live app, raise the version with `npm version patch`, `minor` or `major`. It shows at the bottom of the settings page. Then run:
 
 ```bash
 npm run lint
@@ -66,7 +67,7 @@ If you change the map or search provider, also update the allowed hosts in `verc
 | Problem | Check |
 |---|---|
 | `Missing Firebase environment variables` | `.env` is filled in, then restart Vite. On Vercel, check the environment variables and redeploy |
-| "Akaun ini tak boleh buka Jejak Makan" | The account's UID is in `firestore.rules`, and the rules are deployed to the right project |
+| "Akaun ini tak boleh buka Jejak Makan" or "This account can’t open Jejak Makan" | The account's UID is in `firestore.rules`, and the rules are deployed to the right project |
 | A new place or review is refused after saving | Deploy the latest `firestore.rules` before the app |
 | A place cannot be found | Paste its coordinates or full link from Google Maps |
 

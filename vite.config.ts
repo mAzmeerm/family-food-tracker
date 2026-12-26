@@ -11,7 +11,8 @@ export default defineConfig(() => {
       tailwindcss(),
 
       VitePWA({
-        registerType: "autoUpdate",
+        // UpdateNotice asks first. Until then the old version keeps its own files and keeps working.
+        registerType: "prompt",
         // The street map engine is large and useless offline. Load it only when a map is opened.
         workbox: { globIgnores: ["**/streetLayer-*"] },
 
@@ -26,20 +27,21 @@ export default defineConfig(() => {
           start_url: "/",
           scope: "/",
 
+          // Give a changed icon a new file name. Some browsers only notice a new address.
           icons: [
             {
-              src: "/pwa-192x192.png",
+              src: "/icon-192.png",
               sizes: "192x192",
               type: "image/png",
             },
             {
-              src: "/pwa-512x512.png",
+              src: "/icon-512.png",
               sizes: "512x512",
               type: "image/png",
             },
             {
               // Full colour to the edges, so Android can cut its own shape.
-              src: "/pwa-maskable-512x512.png",
+              src: "/icon-maskable-512.png",
               sizes: "512x512",
               type: "image/png",
               purpose: "maskable",

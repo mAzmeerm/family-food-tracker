@@ -10,6 +10,7 @@ import { ReviewModal } from '../components/ReviewModal';
 import { useRestaurants } from '../hooks/useRestaurants';
 import { Restaurant } from '../types';
 import { getDirectionsUrl, photoUrl } from '../utils/helpers';
+import { t } from '../utils/settings';
 
 const PlaceMenu: React.FC<{ place: Restaurant }> = ({ place }) => {
   const { removePlace } = useRestaurants();
@@ -25,15 +26,15 @@ const PlaceMenu: React.FC<{ place: Restaurant }> = ({ place }) => {
 
   return (
     <div className="relative">
-      <button type="button" aria-label="Menu tempat" aria-expanded={open} onClick={() => setOpen(!open)} className="btn w-11 px-0">
+      <button type="button" aria-label={t('Menu tempat', 'Place menu')} aria-expanded={open} onClick={() => setOpen(!open)} className="btn w-11 px-0">
         <EllipsisVertical className="size-5" aria-hidden="true" />
       </button>
       {open && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 z-20 mt-2 grid w-44 rounded-xl bg-white p-1.5 shadow-lg shadow-ink/20">
+          <div className="absolute right-0 z-20 mt-2 grid w-44 rounded-xl border border-hairline bg-surface p-1.5 shadow-lg shadow-black/20">
             <Link to={`/edit-restaurant/${place.id}`} className="flex min-h-11 items-center rounded-lg px-3 font-semibold hover:bg-soft">
-              Edit tempat
+              {t('Edit tempat', 'Edit place')}
             </Link>
             <button
               type="button"
@@ -43,7 +44,7 @@ const PlaceMenu: React.FC<{ place: Restaurant }> = ({ place }) => {
               }}
               className="min-h-11 rounded-lg px-3 text-left font-semibold text-danger hover:bg-soft"
             >
-              Padam tempat
+              {t('Padam tempat', 'Delete place')}
             </button>
           </div>
         </>
@@ -101,7 +102,7 @@ export const RestaurantDetails: React.FC = () => {
 
           {reviews.length > 0 && (
             <>
-              <h2 className="mt-6 text-xl font-bold">Kata keluarga</h2>
+              <h2 className="mt-6 text-xl font-bold">{t('Kata keluarga', 'What the family said')}</h2>
               <ul>
                 {reviews.map((review) => (
                   <ReviewCard key={review.id} review={review} onEdit={(r) => setEditingId(r.id)} />
@@ -116,7 +117,7 @@ export const RestaurantDetails: React.FC = () => {
                 <img
                   key={photo}
                   src={photoUrl(photo, 640)}
-                  alt={`${place.name}, gambar ${index + 2}`}
+                  alt={`${place.name}, ${t('gambar', 'photo')} ${index + 2}`}
                   loading="lazy"
                   decoding="async"
                   className="aspect-4/3 w-full rounded-xl bg-peach object-cover"
@@ -132,11 +133,11 @@ export const RestaurantDetails: React.FC = () => {
       <div className="action-bar">
         <a href={getDirectionsUrl(place.latitude, place.longitude)} target="_blank" rel="noopener noreferrer" className="btn flex-1">
           <Navigation className="size-5 text-brand" aria-hidden="true" />
-          Arah
+          {t('Arah', 'Directions')}
         </a>
         <Link to={`/restaurant/${place.id}/record`} state={{ fromPlace: true }} className="btn btn-primary flex-1">
           <Plus className="size-5" aria-hidden="true" />
-          Rekod
+          {t('Rekod', 'Record')}
         </Link>
       </div>
 

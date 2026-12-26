@@ -8,6 +8,7 @@ import { FamilyMember, LocationCoordinates, Restaurant, Review } from '../types'
 import { readSentKeys, settleSent } from '../utils/drafts';
 import { calculateAverageRating, describeFans, latestByMember, toMillis, visitMillis } from '../utils/helpers';
 import { useGeolocation } from './useGeolocation';
+import { t } from '../utils/settings';
 
 const UNDO_MS = 8000;
 
@@ -95,9 +96,9 @@ export const RestaurantsProvider: React.FC<{ children: ReactNode }> = ({ childre
       return item ? toMillis(item.updatedAt) : null;
     });
     if (path) {
-      toast('Rekod terdahulu ditolak server. Drafnya masih ada.', {
+      toast(t('Rekod terdahulu ditolak server. Drafnya masih ada.', 'An earlier record was refused by the server. The draft is still here.'), {
         duration: 10_000,
-        action: { label: 'Buka', run: () => navigate(path) },
+        action: { label: t('Buka', 'Open'), run: () => navigate(path) },
       });
     }
   }, [settled]);
@@ -128,7 +129,7 @@ export const RestaurantsProvider: React.FC<{ children: ReactNode }> = ({ childre
       removals.current.delete(timer);
       const removed = remove();
       removed.catch(unhide);
-      warnIfRefused(removed, 'Tak dapat dipadam. Cuba lagi.');
+      warnIfRefused(removed, t('Tak dapat dipadam. Cuba lagi.', 'Couldn’t delete it. Try again.'));
     }, UNDO_MS);
     removals.current.add(timer);
     toast(message, {
@@ -181,10 +182,10 @@ export const RestaurantsProvider: React.FC<{ children: ReactNode }> = ({ childre
       locationError,
       locate,
       removePlace: (place: Restaurant) =>
-        removeLater(place.id, `${place.name} dipadam`, () =>
+        removeLater(place.id, t(`${place.name} dipadam`, `${place.name} deleted`), () =>
           deleteRestaurant(place.id, (reviews ?? []).filter((r) => r.restaurantId === place.id).map((r) => r.id)),
         ),
-      removeReview: (review: Review) => removeLater(review.id, 'Review dipadam', () => deleteReview(review.id)),
+      removeReview: (review: Review) => removeLater(review.id, t('Review dipadam', 'Review deleted'), () => deleteReview(review.id)),
     };
   }, [places, reviews, members, hidden, error, unsynced, here, locating, locationError, locate, removeLater]);
 

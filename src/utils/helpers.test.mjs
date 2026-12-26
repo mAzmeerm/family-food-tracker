@@ -116,6 +116,7 @@ test('filters order the list and never change the original', () => {
   const before = ids(PLACES);
   assert.deepEqual(ids(filterPlaces(PLACES, 'near', '', HERE)), ['semalam', 'dekat', 'cuba', 'lama', 'jauh']);
   assert.deepEqual(ids(filterPlaces(PLACES, 'loved', '', null)), ['semalam', 'jauh', 'lama', 'dekat', 'cuba']);
+  assert.deepEqual(ids(filterPlaces(PLACES, 'recent', '', null)), ['semalam', 'dekat', 'jauh', 'lama']);
   assert.deepEqual(ids(filterPlaces(PLACES, 'overdue', '', null)), ['lama', 'jauh', 'dekat', 'semalam']);
   assert.deepEqual(ids(filterPlaces(PLACES, 'want', '', null)), ['cuba']);
   assert.deepEqual(ids(filterPlaces(PLACES, 'loved', ' JAU ', null)), ['jauh']);

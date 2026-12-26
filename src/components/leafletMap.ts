@@ -1,5 +1,6 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { t } from '../utils/settings';
 
 const ATTRIBUTION =
   '<a href="https://openfreemap.org">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
@@ -20,7 +21,7 @@ export const createMap = (container: HTMLElement, center: L.LatLngExpression, zo
   let note: HTMLElement | null = null;
   const showNote = () => {
     note ??= L.DomUtil.create('p', 'map-note', container);
-    note.textContent = 'Peta jalan tak dapat dimuatkan. Pin kau masih di tempat yang betul.';
+    note.textContent = t('Peta jalan tak dapat dimuatkan. Pin kau masih di tempat yang betul.', 'The street map couldn’t load. Your pins are still in the right place.');
   };
 
   let removed = false;

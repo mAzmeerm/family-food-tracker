@@ -10,6 +10,7 @@ import { useRestaurants } from '../hooks/useRestaurants';
 import { updateReview } from '../services/reviewService';
 import { keepUntilSaved } from '../utils/drafts';
 import { fromDayInput, toDayInput, toMillis, visitMillis } from '../utils/helpers';
+import { t } from '../utils/settings';
 
 interface ReviewModalProps {
   review: Review;
@@ -49,19 +50,19 @@ export const ReviewModal: React.FC<ReviewModalProps> = ({ review, onClose }) => 
     const path = `/restaurant/${review.restaurantId}?review=${review.id}`;
     discard();
     keepUntilSaved({ docId: review.id, draftKey, value, path, before: toMillis(review.updatedAt) }, saved);
-    warnIfRefused(saved, 'Perubahan review ditolak. Drafnya masih ada.', {
-      label: 'Buka',
+    warnIfRefused(saved, t('Perubahan review ditolak. Drafnya masih ada.', 'The review change was refused. The draft is still here.'), {
+      label: t('Buka', 'Open'),
       run: () => navigate(path),
     });
-    toast('Review disimpan');
+    toast(t('Review disimpan', 'Review saved'));
     onClose();
   };
 
   return (
     <Modal title="Edit review" onClose={close}>
       <form onSubmit={handleSubmit}>
-        {restored && <p className="notice mt-3">Perubahan kau yang belum disimpan dibuka semula.</p>}
-        <p className="label">Siapa</p>
+        {restored && <p className="notice mt-3">{t('Perubahan kau yang belum disimpan dibuka semula.', 'Your unsaved changes were reopened.')}</p>}
+        <p className="label">{t('Siapa', 'Who')}</p>
         <div className="flex flex-wrap gap-2">
           {choices.map((m) => (
             <button key={m.id} type="button" aria-pressed={member.id === m.id} onClick={() => change({ member: { id: m.id, name: m.name } })} className="btn">
@@ -70,16 +71,16 @@ export const ReviewModal: React.FC<ReviewModalProps> = ({ review, onClose }) => 
           ))}
         </div>
 
-        <p className="label">Bintang</p>
+        <p className="label">{t('Bintang', 'Stars')}</p>
         <div className="-ml-2">
-          <StarInput label="Bintang" value={rating} onChange={(stars) => change({ rating: stars })} />
+          <StarInput label={t('Bintang', 'Stars')} value={rating} onChange={(stars) => change({ rating: stars })} />
         </div>
 
-        <p className="label">Bila</p>
+        <p className="label">{t('Bila', 'When')}</p>
         <VisitDay value={day} onChange={(next) => change({ day: next })} />
 
         <label htmlFor="review-feedback" className="label">
-          Apa kata {member.name}? <span className="font-normal text-muted">Pilihan</span>
+          {t(`Apa kata ${member.name}?`, `What did ${member.name} think?`)} <span className="font-normal text-muted">{t('Pilihan', 'Optional')}</span>
         </label>
         <textarea
           id="review-feedback"
@@ -90,9 +91,9 @@ export const ReviewModal: React.FC<ReviewModalProps> = ({ review, onClose }) => 
           className="field"
         />
 
-        <button type="submit" className="btn btn-primary mt-4 w-full">Simpan</button>
+        <button type="submit" className="btn btn-primary mt-4 w-full">{t('Simpan', 'Save')}</button>
         <div className="mt-2 flex gap-2">
-          <button type="button" onClick={close} className="btn flex-1">Batal</button>
+          <button type="button" onClick={close} className="btn flex-1">{t('Batal', 'Cancel')}</button>
           <button
             type="button"
             onClick={() => {
@@ -101,7 +102,7 @@ export const ReviewModal: React.FC<ReviewModalProps> = ({ review, onClose }) => 
             }}
             className="btn flex-1 text-danger"
           >
-            Padam review
+            {t('Padam review', 'Delete review')}
           </button>
         </div>
       </form>

@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import { Restaurant } from '../types';
 import { createMap, pinIcon } from './leafletMap';
+import { t } from '../utils/settings';
 
 interface RestaurantMapProps {
   restaurants: Restaurant[];
@@ -74,5 +75,5 @@ export const RestaurantMap: React.FC<RestaurantMapProps> = ({ restaurants, selec
     }
   }, [viewKey, selectedId, embedded]);
 
-  return <div ref={containerRef} className={className} role="region" aria-label="Peta" />;
+  return <div ref={containerRef} className={className} role="region" aria-label={t('Peta', 'Map')} />;
 };

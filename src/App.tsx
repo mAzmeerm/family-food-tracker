@@ -6,10 +6,12 @@ import { useOnline } from './hooks/useOnline';
 import { BottomNav, TopNav } from './components/Navbar';
 import { Loading } from './components/Loading';
 import { Toast } from './components/Toast';
+import { UpdateNotice } from './components/UpdateNotice';
 import { Login } from './pages/Login';
 import { Home } from './pages/Home';
+import { t } from './utils/settings';
 
-const Family = lazy(() => import('./pages/Family').then((m) => ({ default: m.Family })));
+const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m.Settings })));
 const RestaurantDetails = lazy(() => import('./pages/RestaurantDetails').then((m) => ({ default: m.RestaurantDetails })));
 const PickPlace = lazy(() => import('./pages/RecordVisit').then((m) => ({ default: m.PickPlace })));
 const RecordVisit = lazy(() => import('./pages/RecordVisit').then((m) => ({ default: m.RecordVisit })));
@@ -23,19 +25,19 @@ const LoadedPage: React.FC = () => {
     return (
       <div role="alert" className="mx-auto max-w-md px-4 py-24 text-center">
         <h1 className="text-2xl font-bold">
-          {error === 'denied' ? 'Akaun ini tak boleh buka Jejak Makan' : 'Tempat kau tak dapat dimuatkan'}
+          {error === 'denied' ? t('Akaun ini tak boleh buka Jejak Makan', 'This account can’t open Jejak Makan') : t('Tempat kau tak dapat dimuatkan', 'Your places couldn’t load')}
         </h1>
         <p className="mt-2 mb-5 text-muted">
           {error === 'denied'
-            ? 'Log keluar dan masuk dengan akaun keluarga.'
-            : 'Data kau selamat. Semak internet dan cuba lagi.'}
+            ? t('Log keluar dan masuk dengan akaun keluarga.', 'Log out and sign in with the family account.')
+            : t('Data kau selamat. Semak internet dan cuba lagi.', 'Your data is safe. Check your connection and try again.')}
         </p>
-        <button type="button" onClick={retry} className="btn btn-primary">Cuba lagi</button>
+        <button type="button" onClick={retry} className="btn btn-primary">{t('Cuba lagi', 'Try again')}</button>
       </div>
     );
   }
 
-  return loading ? <Loading message="Memuatkan tempat…" /> : <Outlet />;
+  return loading ? <Loading message={t('Memuatkan tempat…', 'Loading places…')} /> : <Outlet />;
 };
 
 /** Everything is already saved on this device, so this only needs to say what happens next. */
@@ -53,15 +55,15 @@ const SyncStatus: React.FC = () => {
 
   if (online && !slow) return null;
   return (
-    <p role="status" className="bg-ink px-4 py-2.5 text-center text-sm text-white">
+    <p role="status" className="bg-ink px-4 py-2.5 text-center text-sm text-surface">
       {pending
-        ? 'Disimpan pada telefon ini. Akan disegerakkan bila signal elok.'
-        : 'Tiada internet. Kau masih boleh merekod, dan ia akan disegerakkan nanti.'}
+        ? t('Disimpan pada telefon ini. Akan disegerakkan bila signal elok.', 'Saved on this phone. It will sync when the signal is back.')
+        : t('Tiada internet. Kau masih boleh merekod, dan ia akan disegerakkan nanti.', 'No internet. You can still record, and it will sync later.')}
     </p>
   );
 };
 
-const TAB_PAGES = ['/', '/record', '/family'];
+const TAB_PAGES = ['/', '/record', '/settings'];
 
 const ProtectedLayout: React.FC = () => {
   const { user, loading } = useAuth();
@@ -84,7 +86,8 @@ const ProtectedLayout: React.FC = () => {
         <main className="flex flex-1 flex-col">
           <Suspense fallback={<Loading />}>
             <Routes>
-              <Route path="/family" element={<Family />} />
+              <Route path="/settings" element={<Settings />} />
+              <Route path="/family" element={<Navigate to="/settings" replace />} />
               <Route element={<LoadedPage />}>
                 <Route index element={<Home />} />
                 <Route path="/map" element={<Navigate to="/?view=map" replace />} />
@@ -108,6 +111,7 @@ const ProtectedLayout: React.FC = () => {
 export default function App() {
   return (
     <AuthProvider>
+      <UpdateNotice />
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />

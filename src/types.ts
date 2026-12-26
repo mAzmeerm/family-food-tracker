@@ -42,7 +42,7 @@ export interface Review {
   updatedAt?: any;
 }
 
-export type PlaceFilter = "near" | "loved" | "overdue" | "want";
+export type PlaceFilter = "near" | "loved" | "recent" | "overdue" | "want";
 
 export interface LocationCoordinates {
   latitude: number;

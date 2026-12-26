@@ -33,7 +33,7 @@ export const Toast: React.FC = () => {
   return (
     <div role="status" className="pointer-events-none fixed inset-x-4 bottom-24 z-50 mx-auto max-w-sm">
       {message && (
-        <div className="flex min-h-12 items-center justify-between gap-3 rounded-xl bg-ink px-4 py-1 text-white shadow-lg shadow-ink/20">
+        <div className="flex min-h-12 items-center justify-between gap-3 rounded-xl bg-ink px-4 py-1 text-surface shadow-lg shadow-black/20">
           <p className="py-2">{message.text}</p>
           {message.action && (
             <button
