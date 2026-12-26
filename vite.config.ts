@@ -26,6 +26,8 @@ export default defineConfig(() => {
           display: "standalone",
           start_url: "/",
           scope: "/",
+          // Lets the page ask Chrome on Android whether this app is already installed.
+          related_applications: [{ platform: "webapp", url: "/manifest.webmanifest" }],
 
           // Give a changed icon a new file name. Some browsers only notice a new address.
           icons: [
