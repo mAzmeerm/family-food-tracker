@@ -6,6 +6,7 @@ import { useGeolocation } from '../hooks/useGeolocation';
 import { PlaceSuggestion, reverseGeocode, searchPlaces, searchPlacesOnce } from '../services/geocodingService';
 import { parseLocation } from '../utils/helpers';
 import { createMap, pinIcon } from './leafletMap';
+import { t } from '../utils/settings';
 
 interface LocationPickerProps {
   initial?: LocationCoordinates;
@@ -40,7 +41,7 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({ initial, onPick 
       markerRef.current.setLatLng([latitude, longitude]);
       return;
     }
-    markerRef.current = L.marker([latitude, longitude], { icon: pinIcon(), draggable: true, alt: 'Lokasi tempat' })
+    markerRef.current = L.marker([latitude, longitude], { icon: pinIcon(), draggable: true, alt: t('Lokasi tempat', 'Place location') })
       .on('dragend', () => {
         const point = markerRef.current!.getLatLng();
         setMessage('');
@@ -111,7 +112,7 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({ initial, onPick 
 
   const handleSuggestion = (place: PlaceSuggestion) => {
     setQuery('');
-    setMessage(`Pin diletak di ${place.name}.`);
+    setMessage(t(`Pin diletak di ${place.name}.`, `Pin placed at ${place.name}.`));
     placeMarker({ latitude: place.latitude, longitude: place.longitude }, CLOSE_ZOOM, place);
   };
 
@@ -119,12 +120,12 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({ initial, onPick 
     setPasted(text);
     const coords = parseLocation(text);
     if (coords) {
-      setMessage('Pin diletak di titik yang tepat.');
+      setMessage(t('Pin diletak di titik yang tepat.', 'Pin placed at the exact spot.'));
       placeMarker(coords, CLOSE_ZOOM);
     } else if (/goo\.gl/.test(text)) {
-      setMessage('Pautan pendek tak dapat dibaca. Di Google Maps, tekan lama pada kedai itu, kemudian salin koordinatnya.');
+      setMessage(t('Pautan pendek tak dapat dibaca. Di Google Maps, tekan lama pada kedai itu, kemudian salin koordinatnya.', 'Short links can’t be read. In Google Maps, press and hold on the shop, then copy its coordinates.'));
     } else {
-      setMessage(text.trim() ? 'Tampal koordinat macam 3.07200, 101.50800, atau pautan penuh Google Maps.' : '');
+      setMessage(text.trim() ? t('Tampal koordinat macam 3.07200, 101.50800, atau pautan penuh Google Maps.', 'Paste coordinates such as 3.07200, 101.50800, or a full Google Maps link.') : '');
     }
   };
 
@@ -136,7 +137,8 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({ initial, onPick 
       placeMarker(coords, CLOSE_ZOOM);
       if (accuracy) {
         const metres = Math.round(accuracy);
-        setMessage(`Lokasi dijumpai, tepat dalam ${metres} m.${metres > 30 ? ' Semak pin sebelum simpan.' : ''}`);
+        const found = t(`Lokasi dijumpai, tepat dalam ${metres} m.`, `Found you, accurate to about ${metres} m.`);
+        setMessage(metres > 30 ? `${found} ${t('Semak pin sebelum simpan.', 'Check the pin before saving.')}` : found);
       }
     } catch {
       // useGeolocation shows the reason.
@@ -145,12 +147,12 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({ initial, onPick 
 
   return (
     <div>
-      <label htmlFor="place-search" className="label">Cari lokasi</label>
+      <label htmlFor="place-search" className="label">{t('Cari lokasi', 'Find the location')}</label>
       <input
         id="place-search"
         type="search"
         autoComplete="off"
-        placeholder="Nama kedai, jalan atau kawasan"
+        placeholder={t('Nama kedai, jalan atau kawasan', 'Shop, street or area')}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => {
@@ -162,16 +164,16 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({ initial, onPick 
       />
       {search.state === 'manual' && (
         <button type="button" onClick={() => runSearch(searchPlacesOnce, 'failed')} className="btn mt-2 w-full">
-          Cari “{query.trim()}”
+          {t('Cari', 'Search for')} “{query.trim()}”
         </button>
       )}
       <div role="status">
-        {search.state === 'searching' && <p className="mt-1.5 text-sm text-muted">Mencari…</p>}
+        {search.state === 'searching' && <p className="mt-1.5 text-sm text-muted">{t('Mencari…', 'Searching…')}</p>}
         {search.state === 'none' && (
-          <p className="notice mt-2">Tak jumpa. Tampal lokasi dari Google Maps di bawah, atau tekan pada peta.</p>
+          <p className="notice mt-2">{t('Tak jumpa. Tampal lokasi dari Google Maps di bawah, atau tekan pada peta.', 'Not found. Paste the location from Google Maps below, or tap the map.')}</p>
         )}
         {search.state === 'failed' && (
-          <p className="notice mt-2">Carian tak dapat digunakan sekarang. Tampal lokasi dari Google Maps di bawah, atau tekan pada peta.</p>
+          <p className="notice mt-2">{t('Carian tak dapat digunakan sekarang. Tampal lokasi dari Google Maps di bawah, atau tekan pada peta.', 'Search isn’t available right now. Paste the location from Google Maps below, or tap the map.')}</p>
         )}
       </div>
       {search.state === 'found' && (
@@ -190,11 +192,11 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({ initial, onPick 
               </li>
             ))}
           </ul>
-          <p className="mt-1 text-sm text-muted">Hasil daripada data OpenStreetMap</p>
+          <p className="mt-1 text-sm text-muted">{t('Hasil daripada data OpenStreetMap', 'Results from OpenStreetMap data')}</p>
         </>
       )}
 
-      <label htmlFor="place-paste" className="label">Atau tampal dari Google Maps</label>
+      <label htmlFor="place-paste" className="label">{t('Atau tampal dari Google Maps', 'Or paste from Google Maps')}</label>
       <input
         id="place-paste"
         autoComplete="off"
@@ -210,14 +212,14 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({ initial, onPick 
         ) : (
           <LocateFixed className="size-5 text-brand" aria-hidden="true" />
         )}
-        {locating ? 'Mencari…' : 'Guna lokasi aku'}
+        {locating ? t('Mencari…', 'Searching…') : t('Guna lokasi aku', 'Use my location')}
       </button>
       <p role="status" className="mt-2 text-sm text-muted empty:hidden">{message}</p>
       {gpsError && <p role="alert" className="error mt-2">{gpsError}</p>}
 
-      <div ref={containerRef} role="region" aria-label="Peta untuk meletak pin" className="mt-3 h-80 rounded-2xl" />
+      <div ref={containerRef} role="region" aria-label={t('Peta untuk meletak pin', 'Map for placing the pin')} className="mt-3 h-80 rounded-2xl" />
       <p className="mt-1.5 text-sm text-muted">
-        {placed ? 'Seret pin supaya hujungnya kena pada kedai.' : 'Tekan peta untuk meletak pin.'}
+        {placed ? t('Seret pin supaya hujungnya kena pada kedai.', 'Drag the pin so its tip touches the shop.') : t('Tekan peta untuk meletak pin.', 'Tap the map to place the pin.')}
       </p>
     </div>
   );

@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import { LocationCoordinates } from '../types';
+import { t } from '../utils/settings';
 
 export interface GeolocationState {
   coordinates: LocationCoordinates | null;
@@ -19,7 +20,7 @@ export const useGeolocation = () => {
   const getCurrentLocation = useCallback((): Promise<LocationCoordinates> => {
     return new Promise((resolve, reject) => {
       if (!navigator.geolocation) {
-        const errorMsg = 'Browser ini tak menyokong lokasi.';
+        const errorMsg = t('Browser ini tak menyokong lokasi.', 'This browser doesn’t support location.');
         setState({
           coordinates: null,
           loading: false,
@@ -48,20 +49,20 @@ export const useGeolocation = () => {
           resolve(coords);
         },
         (error) => {
-          let errorMsg = 'Lokasi kau tak dapat dicari.';
+          let errorMsg = t('Lokasi kau tak dapat dicari.', 'Your location couldn’t be found.');
           let code: GeolocationState['errorCode'] = 'POSITION_UNAVAILABLE';
 
           switch (error.code) {
             case error.PERMISSION_DENIED:
-              errorMsg = 'Akses lokasi tak dibenarkan. Benarkan dalam tetapan browser untuk guna lokasi kau.';
+              errorMsg = t('Akses lokasi tak dibenarkan. Benarkan dalam tetapan browser untuk guna lokasi kau.', 'Location access is off. Allow it in your browser settings to use your location.');
               code = 'PERMISSION_DENIED';
               break;
             case error.POSITION_UNAVAILABLE:
-              errorMsg = 'Lokasi tak dapat dibaca sekarang. Cuba lagi sebentar lagi.';
+              errorMsg = t('Lokasi tak dapat dibaca sekarang. Cuba lagi sebentar lagi.', 'Your location isn’t available right now. Try again shortly.');
               code = 'POSITION_UNAVAILABLE';
               break;
             case error.TIMEOUT:
-              errorMsg = 'Lokasi mengambil masa terlalu lama. Cuba lagi.';
+              errorMsg = t('Lokasi mengambil masa terlalu lama. Cuba lagi.', 'Finding your location took too long. Try again.');
               code = 'TIMEOUT';
               break;
           }

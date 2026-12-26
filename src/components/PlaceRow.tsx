@@ -4,11 +4,12 @@ import { Star, Utensils } from 'lucide-react';
 import { useRestaurants } from '../hooks/useRestaurants';
 import { Restaurant } from '../types';
 import { distanceKm, formatDistance, isWanted, photoUrl, timeAgo } from '../utils/helpers';
+import { t } from '../utils/settings';
 
 export const Score: React.FC<{ value: number }> = ({ value }) => (
   <span className="inline-flex items-center gap-1 font-bold">
     {value.toFixed(1)}
-    <Star className="size-[0.85em] fill-brand text-brand" aria-label="bintang" />
+    <Star className="size-[0.85em] fill-brand text-brand" aria-label={t('bintang', 'stars')} />
   </span>
 );
 
@@ -18,7 +19,7 @@ export const usePlaceFacts = () => {
   return (place: Restaurant) =>
     [
       here && Number.isFinite(place.latitude) && formatDistance(distanceKm(here, place)),
-      place.lastVisit ? timeAgo(place.lastVisit) : isWanted(place) ? 'belum pernah pergi' : 'belum ada review',
+      place.lastVisit ? timeAgo(place.lastVisit) : isWanted(place) ? t('belum pernah pergi', 'not visited yet') : t('belum ada review', 'no reviews yet'),
     ].filter(Boolean).join(' · ');
 };
 
@@ -39,7 +40,7 @@ export const PlaceRow: React.FC<PlaceRowProps> = ({ place, to = `/restaurant/${p
 
   const content = (
     <>
-      <span className="relative grid size-16 place-items-center overflow-hidden rounded-xl bg-peach text-[#8c2a03]">
+      <span className="relative grid size-16 place-items-center overflow-hidden rounded-xl bg-peach text-on-peach">
         <Utensils className="size-6" aria-hidden="true" />
         {photo && (
           <img
@@ -64,7 +65,7 @@ export const PlaceRow: React.FC<PlaceRowProps> = ({ place, to = `/restaurant/${p
       {place.averageRating != null ? (
         <Score value={place.averageRating} />
       ) : (
-        isWanted(place) && !reason && <span className="text-sm font-semibold text-brand">Nak cuba</span>
+        isWanted(place) && !reason && <span className="text-sm font-semibold text-brand">{t('Nak cuba', 'To try')}</span>
       )}
     </>
   );

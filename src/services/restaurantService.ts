@@ -11,6 +11,7 @@ import {
 } from "firebase/firestore";
 import { db } from "./firebase";
 import { Restaurant } from "../types";
+import { t } from '../utils/settings';
 
 const COLLECTION_NAME = "restaurants";
 
@@ -31,7 +32,7 @@ export const subscribeToRestaurants = (
           const photos: string[] = Array.isArray(data.photos) ? data.photos : [];
           return {
             id: docSnap.id,
-            name: data.name || "Tempat tanpa nama",
+            name: data.name || t('Tempat tanpa nama', 'Unnamed place'),
             latitude: Number(data.latitude),
             longitude: Number(data.longitude),
             address: data.address || null,

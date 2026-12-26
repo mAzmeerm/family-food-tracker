@@ -6,14 +6,16 @@ import { PlaceRow } from '../components/PlaceRow';
 import { useRestaurants } from '../hooks/useRestaurants';
 import { PlaceFilter } from '../types';
 import { filterPlaces, suggestPlaces } from '../utils/helpers';
+import { t } from '../utils/settings';
 
 const RestaurantMap = lazy(() => import('../components/RestaurantMap').then((m) => ({ default: m.RestaurantMap })));
 
 const FILTERS: { value: PlaceFilter; label: string; empty: string }[] = [
-  { value: 'near', label: 'Dekat', empty: '' },
-  { value: 'loved', label: 'Paling suka', empty: '' },
-  { value: 'overdue', label: 'Lama tak pergi', empty: 'Belum ada lawatan yang direkod.' },
-  { value: 'want', label: 'Nak cuba', empty: 'Senarai nak cuba masih kosong. Tambah tempat baru dan pilih “Nak cuba”.' },
+  { value: 'near', label: t('Dekat', 'Nearby'), empty: '' },
+  { value: 'loved', label: t('Paling suka', 'Best liked'), empty: '' },
+  { value: 'recent', label: t('Baru pergi', 'Recent'), empty: t('Belum ada lawatan yang direkod.', 'No visits recorded yet.') },
+  { value: 'overdue', label: t('Lama tak pergi', 'Long ago'), empty: t('Belum ada lawatan yang direkod.', 'No visits recorded yet.') },
+  { value: 'want', label: t('Nak cuba', 'To try'), empty: t('Senarai nak cuba masih kosong. Tambah tempat baru dan pilih “Nak cuba”.', 'Nothing to try yet. Add a new place and choose “Want to try”.') },
 ];
 
 export const Home: React.FC = () => {
@@ -41,9 +43,9 @@ export const Home: React.FC = () => {
   if (restaurants.length === 0) {
     return (
       <div className="mx-auto max-w-md px-4 py-24 text-center">
-        <h1 className="text-2xl font-bold">Belum ada tempat</h1>
-        <p className="mt-2 mb-5 text-muted">Tambah tempat pertama yang keluarga kau pernah makan, atau nak cuba.</p>
-        <Link to="/add-restaurant" className="btn btn-primary">Tambah tempat</Link>
+        <h1 className="text-2xl font-bold">{t('Belum ada tempat', 'No places yet')}</h1>
+        <p className="mt-2 mb-5 text-muted">{t('Tambah tempat pertama yang keluarga kau pernah makan, atau nak cuba.', 'Add the first place your family has eaten at, or wants to try.')}</p>
+        <Link to="/add-restaurant" className="btn btn-primary">{t('Tambah tempat', 'Add a place')}</Link>
       </div>
     );
   }
@@ -56,12 +58,12 @@ export const Home: React.FC = () => {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-5 md:px-6 md:py-8">
-      <h1 className="text-3xl font-bold tracking-tight">Nak makan mana?</h1>
+      <h1 className="text-3xl font-bold tracking-tight">{t('Nak makan mana?', 'Where shall we eat?')}</h1>
 
       <input
         type="search"
-        aria-label="Cari tempat"
-        placeholder="Cari nama atau kawasan"
+        aria-label={t('Cari tempat', 'Search places')}
+        placeholder={t('Cari nama atau kawasan', 'Search by name or area')}
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
@@ -70,33 +72,33 @@ export const Home: React.FC = () => {
         className="field mt-3 md:max-w-sm"
       />
 
-      <div role="group" aria-label="Tapis" className="-mx-4 mt-2.5 flex gap-2 overflow-x-auto px-4 py-1 whitespace-nowrap [scrollbar-width:none] md:mx-0 md:px-0">
+      <div role="group" aria-label={t('Tapis', 'Show')} className="mt-3 flex flex-wrap gap-2">
         {FILTERS.map(({ value, label }) => (
-          <button key={value} type="button" aria-pressed={filter.value === value} onClick={() => chooseFilter(value)} className="btn shrink-0">
+          <button key={value} type="button" aria-pressed={filter.value === value} onClick={() => chooseFilter(value)} className="btn px-3.5">
             {label}
           </button>
         ))}
       </div>
 
-      <div className="mt-1.5 flex gap-2 md:max-w-sm">
+      <div className="mt-3 flex gap-2 md:max-w-sm">
         <button type="button" aria-expanded={suggesting} onClick={() => setSuggesting(!suggesting)} className="btn btn-primary flex-1">
-          {suggesting ? 'Tutup cadangan' : 'Cadangkan 3'}
+          {suggesting ? t('Tutup cadangan', 'Hide suggestions') : t('Cadangkan 3', 'Suggest 3')}
         </button>
         <button type="button" onClick={() => setParam('view', onMap ? '' : 'map')} className="btn">
           {onMap ? <List className="size-5" aria-hidden="true" /> : <MapPin className="size-5" aria-hidden="true" />}
-          {onMap ? 'Senarai' : 'Peta'}
+          {onMap ? t('Senarai', 'List') : t('Peta', 'Map')}
         </button>
       </div>
 
       <div role="status">
         {filter.value === 'near' && !here && (locating || locationError) && (
-          <p className="notice mt-3">{locating ? 'Mencari lokasi kau…' : locationError}</p>
+          <p className="notice mt-3">{locating ? t('Mencari lokasi kau…', 'Finding your location…') : locationError}</p>
         )}
       </div>
 
       {suggesting && (
         <section aria-labelledby="suggestions" className="mt-3 rounded-2xl bg-soft px-3 pt-3 pb-1 md:max-w-xl">
-          <h2 id="suggestions" className="font-bold">Tiga untuk dibincang</h2>
+          <h2 id="suggestions" className="font-bold">{t('Tiga untuk dibincang', 'Three to talk over')}</h2>
           {suggestPlaces(restaurants, here).map(({ place, reason }) => (
             <PlaceRow key={place.id} place={place} reason={reason} />
           ))}
@@ -122,7 +124,7 @@ export const Home: React.FC = () => {
       {shown.length === 0 ? (
         <div className="py-14 text-center">
           <h2 className="text-lg font-bold break-words">
-            {query.trim() ? `Tiada yang sepadan dengan “${query.trim()}”` : filter.empty}
+            {query.trim() ? `${t('Tiada yang sepadan dengan', 'Nothing matches')} “${query.trim()}”` : filter.empty}
           </h2>
           {query.trim() ? (
             <button
@@ -133,10 +135,10 @@ export const Home: React.FC = () => {
               }}
               className="btn mt-4"
             >
-              Kosongkan carian
+              {t('Kosongkan carian', 'Clear search')}
             </button>
           ) : (
-            <Link to="/add-restaurant" className="btn mt-4">Tambah tempat</Link>
+            <Link to="/add-restaurant" className="btn mt-4">{t('Tambah tempat', 'Add a place')}</Link>
           )}
         </div>
       ) : (

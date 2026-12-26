@@ -3,19 +3,45 @@
 @theme {
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --color-brand: #c23a05;
-  --color-brand-dark: #9c2e03;
+  /* Behind white text. The same in both themes. */
+  --color-fill: #c23a05;
+  --color-fill-dark: #9c2e03;
+  --color-surface: #fff;
   --color-ink: #2a1710;
   --color-muted: #66574f;
   --color-line: #cdbfb7;
   --color-hairline: #ece2dc;
   --color-soft: #fff1e8;
   --color-peach: #ffe0cc;
+  --color-on-peach: #8c2a03;
   --color-danger: #b3261e;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-brand: #ff9360;
+  --color-surface: #1a120e;
+  --color-ink: #f6ebe4;
+  --color-muted: #bcaaa0;
+  --color-line: #6b574c;
+  --color-hairline: #382a22;
+  --color-soft: #2b1e17;
+  --color-peach: #4a2a1a;
+  --color-on-peach: #ffb890;
+  --color-danger: #ffb4ab;
+}
+
+/* Until the app starts, so a dark phone does not flash white. */
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme]) {
+    color-scheme: dark;
+    --color-surface: #1a120e;
+  }
 }
 
 @layer base {
   body {
-    @apply min-h-dvh bg-white text-ink antialiased;
+    @apply min-h-dvh bg-surface text-ink antialiased;
     accent-color: var(--color-brand);
     caret-color: var(--color-brand);
   }
@@ -47,20 +73,20 @@
 
 @layer components {
   .btn {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 py-2 font-semibold transition-colors hover:bg-soft disabled:cursor-not-allowed disabled:opacity-60 aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 py-2 font-semibold transition-colors hover:bg-soft disabled:cursor-not-allowed disabled:opacity-60 aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-surface;
   }
 
   .btn-primary {
-    @apply border-brand bg-brand text-white hover:bg-brand-dark disabled:border-[#e6dcd6] disabled:bg-[#e6dcd6] disabled:text-[#6d5f57] disabled:opacity-100;
+    @apply border-fill bg-fill text-white hover:bg-fill-dark disabled:border-hairline disabled:bg-hairline disabled:text-muted disabled:opacity-100;
   }
 
   .btn-danger {
-    @apply border-danger bg-danger text-white hover:bg-[#8f1e18];
+    @apply border-[#b3261e] bg-[#b3261e] text-white hover:bg-[#8f1e18];
   }
 
   /* 16px text: anything smaller makes iPhones zoom in when the field is tapped. */
   .field {
-    @apply min-h-12 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-base placeholder:text-muted;
+    @apply min-h-12 w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-base placeholder:text-muted;
   }
 
   .label {
@@ -69,11 +95,11 @@
 
   /* The page's main actions, always within reach. */
   .action-bar {
-    @apply sticky bottom-0 z-30 flex gap-2.5 border-t border-hairline bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))];
+    @apply sticky bottom-0 z-30 flex gap-2.5 border-t border-hairline bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))];
   }
 
   .avatar {
-    @apply grid size-9 shrink-0 place-items-center rounded-full bg-peach font-bold text-[#8c2a03];
+    @apply grid size-9 shrink-0 place-items-center rounded-full bg-peach font-bold text-on-peach;
   }
 
   .notice {
@@ -103,11 +129,15 @@
   z-index: 1000;
   margin: 0;
   border-radius: 0.75rem;
-  background: #fff;
+  background: var(--color-surface);
   padding: 0.5rem 0.75rem;
   font-size: 0.875rem;
 }
 
 dialog::backdrop {
   background: rgb(42 23 16 / 0.5);
+}
+
+[data-theme="dark"] dialog::backdrop {
+  background: rgb(0 0 0 / 0.7);
 }

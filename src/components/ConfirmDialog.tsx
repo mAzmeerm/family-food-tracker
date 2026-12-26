@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Modal } from './Modal';
+import { t } from '../utils/settings';
 
 interface ConfirmDialogProps {
   title: string;
@@ -34,11 +35,11 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   return (
     <Modal title={title} onClose={onCancel} busy={busy}>
       <p className="mt-2 mb-5">{message}</p>
-      {failed && <p role="alert" className="error mb-4">Tak berjaya. Semak internet dan cuba lagi.</p>}
+      {failed && <p role="alert" className="error mb-4">{t('Tak berjaya. Semak internet dan cuba lagi.', 'That didn’t work. Check your connection and try again.')}</p>}
       <div className="grid gap-2 sm:grid-cols-2">
-        <button type="button" onClick={onCancel} disabled={busy} className="btn sm:order-first">Batal</button>
+        <button type="button" onClick={onCancel} disabled={busy} className="btn sm:order-first">{t('Batal', 'Cancel')}</button>
         <button type="button" onClick={handleConfirm} disabled={busy} className="btn btn-danger order-first sm:order-last">
-          {busy ? 'Tunggu sebentar…' : confirmText}
+          {busy ? t('Tunggu sebentar…', 'Please wait…') : confirmText}
         </button>
       </div>
     </Modal>

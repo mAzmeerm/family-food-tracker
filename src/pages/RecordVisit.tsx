@@ -14,8 +14,10 @@ import { addReviews } from '../services/reviewService';
 import { Restaurant } from '../types';
 import { keepUntilSaved } from '../utils/drafts';
 import { distanceKm, filterPlaces, fromDayInput, toDayInput } from '../utils/helpers';
+import { t } from '../utils/settings';
 
 const AT_THE_PLACE_KM = 0.1;
+const countReviews = (n: number) => (n === 1 ? '1 review' : `${n} reviews`);
 
 /** Which place? Goes straight on when the phone is already at one. */
 export const PickPlace: React.FC = () => {
@@ -30,11 +32,11 @@ export const PickPlace: React.FC = () => {
 
   return (
     <div className="mx-auto w-full max-w-xl px-4 py-5 md:py-8">
-      <h1 className="text-3xl font-bold tracking-tight">Makan di mana tadi?</h1>
+      <h1 className="text-3xl font-bold tracking-tight">{t('Makan di mana tadi?', 'Where did you eat?')}</h1>
       <input
         type="search"
-        aria-label="Cari tempat"
-        placeholder="Cari nama atau kawasan"
+        aria-label={t('Cari tempat', 'Search places')}
+        placeholder={t('Cari nama atau kawasan', 'Search by name or area')}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         className="field mt-3"
@@ -42,12 +44,12 @@ export const PickPlace: React.FC = () => {
       <div className="mt-2.5 flex flex-wrap gap-2">
         <Link to="/add-restaurant" className="btn">
           <Plus className="size-5 text-brand" aria-hidden="true" />
-          Tempat baru
+          {t('Tempat baru', 'New place')}
         </Link>
         {!here && restaurants.length > 0 && (
           <button type="button" onClick={locate} disabled={locating} className="btn">
             <LocateFixed className="size-5 text-brand" aria-hidden="true" />
-            {locating ? 'Mencari…' : 'Yang paling dekat'}
+            {locating ? t('Mencari…', 'Searching…') : t('Yang paling dekat', 'Nearest')}
           </button>
         )}
       </div>
@@ -61,7 +63,7 @@ export const PickPlace: React.FC = () => {
         ))}
       </ul>
       {places.length === 0 && query && (
-        <p className="py-10 text-center text-muted">Tiada dalam senarai. Tambah sebagai tempat baru.</p>
+        <p className="py-10 text-center text-muted">{t('Tiada dalam senarai. Tambah sebagai tempat baru.', 'Not on the list. Add it as a new place.')}</p>
       )}
     </div>
   );
@@ -97,7 +99,7 @@ const RecordForm: React.FC<{ place: Restaurant }> = ({ place }) => {
   const handleAddMember = () => {
     const name = newName!.trim();
     if (name && !members.some((m) => m.name.toLowerCase() === name.toLowerCase())) {
-      warnIfRefused(addFamilyMember(name).saved, `${name} tak dapat ditambah.`);
+      warnIfRefused(addFamilyMember(name).saved, t(`${name} tak dapat ditambah.`, `${name} couldn’t be added.`));
     }
     setNewName(null);
   };
@@ -112,11 +114,11 @@ const RecordForm: React.FC<{ place: Restaurant }> = ({ place }) => {
     );
     discard();
     keepUntilSaved({ docId: id, draftKey, value, path: `${placePath}/record` }, saved);
-    warnIfRefused(saved, `Review ${place.name} ditolak. Drafnya masih ada.`, {
-      label: 'Buka',
+    warnIfRefused(saved, t(`Review ${place.name} ditolak. Drafnya masih ada.`, `Reviews of ${place.name} were refused. The draft is still here.`), {
+      label: t('Buka', 'Open'),
       run: () => navigate(`${placePath}/record`),
     });
-    toast(`${rated.length} review disimpan`);
+    toast(t(`${rated.length} review disimpan`, `${countReviews(rated.length)} saved`));
     if (location.state?.fromPlace) navigate(-1);
     else navigate(placePath, { replace: true });
   };
@@ -125,23 +127,23 @@ const RecordForm: React.FC<{ place: Restaurant }> = ({ place }) => {
     <form onSubmit={handleSubmit} className="mx-auto flex w-full max-w-xl flex-1 flex-col">
       <div className="flex-1 px-4 py-4">
         <BackButton fallback={placePath} />
-        <h1 className="mt-3 text-3xl font-bold tracking-tight">Macam mana tadi?</h1>
+        <h1 className="mt-3 text-3xl font-bold tracking-tight">{t('Macam mana tadi?', 'How was it?')}</h1>
         <div className="mt-1 flex items-center justify-between gap-3">
           <p className="min-w-0 font-semibold break-words text-muted">{place.name}</p>
-          <Link to="/record?pick=1" replace className="btn shrink-0">Tukar tempat</Link>
+          <Link to="/record?pick=1" replace className="btn shrink-0">{t('Tukar tempat', 'Change place')}</Link>
         </div>
 
-        <h2 className="label">Bila?</h2>
+        <h2 className="label">{t('Bila?', 'When?')}</h2>
         <VisitDay value={value.day} onChange={(day) => change({ day })} />
 
-        <h2 className="label">Siapa ikut?</h2>
+        <h2 className="label">{t('Siapa ikut?', 'Who came?')}</h2>
         <ul>
           {members.map((member) => (
             <li key={member.id} className="border-b border-hairline py-1.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="min-w-0 truncate font-semibold">{member.name}</span>
                 <StarInput
-                  label={`Bintang dari ${member.name}`}
+                  label={t(`Bintang dari ${member.name}`, `Stars from ${member.name}`)}
                   value={value.ratings[member.id] ?? 0}
                   onChange={(rating) => rate(member.id, rating)}
                 />
@@ -150,8 +152,8 @@ const RecordForm: React.FC<{ place: Restaurant }> = ({ place }) => {
                 <textarea
                   rows={1}
                   maxLength={5000}
-                  aria-label={`Kata ${member.name}`}
-                  placeholder={`Apa kata ${member.name}? (pilihan)`}
+                  aria-label={t(`Kata ${member.name}`, `${member.name}’s words`)}
+                  placeholder={t(`Apa kata ${member.name}? (pilihan)`, `What did ${member.name} think? (optional)`)}
                   value={value.notes[member.id] ?? ''}
                   onChange={(e) => {
                     const note = e.target.value;
@@ -167,13 +169,13 @@ const RecordForm: React.FC<{ place: Restaurant }> = ({ place }) => {
         {newName === null ? (
           <button type="button" onClick={() => setNewName('')} className="btn mt-3">
             <Plus className="size-5 text-brand" aria-hidden="true" />
-            Orang lain
+            {t('Orang lain', 'Someone else')}
           </button>
         ) : (
           <div className="mt-3 flex gap-2">
             <input
-              aria-label="Nama ahli baru"
-              placeholder="Nama"
+              aria-label={t('Nama ahli baru', 'New member’s name')}
+              placeholder={t('Nama', 'Name')}
               autoFocus
               maxLength={100}
               value={newName}
@@ -185,15 +187,15 @@ const RecordForm: React.FC<{ place: Restaurant }> = ({ place }) => {
               }}
               className="field"
             />
-            <button type="button" onClick={handleAddMember} className="btn">Tambah</button>
+            <button type="button" onClick={handleAddMember} className="btn">{t('Tambah', 'Add')}</button>
           </div>
         )}
-        <p className="mt-3 text-sm text-muted">Langkau sesiapa yang tak ikut. Draf disimpan sendiri.</p>
+        <p className="mt-3 text-sm text-muted">{t('Langkau sesiapa yang tak ikut. Draf disimpan sendiri.', 'Skip anyone who wasn’t there. Drafts save themselves.')}</p>
       </div>
 
       <div className="action-bar">
         <button type="submit" disabled={!rated.length} className="btn btn-primary flex-1">
-          {rated.length ? `Simpan ${rated.length} review` : 'Beri bintang dahulu'}
+          {rated.length ? t(`Simpan ${rated.length} review`, `Save ${countReviews(rated.length)}`) : t('Beri bintang dahulu', 'Give stars first')}
         </button>
       </div>
     </form>
