@@ -27,21 +27,23 @@ service cloud.firestore {
     }
 
     function isValidRestaurant(data) {
-      return onlyTouches(['name', 'latitude', 'longitude', 'address', 'imageUrl', 'photos', 'createdAt', 'updatedAt']) &&
+      return onlyTouches(['name', 'latitude', 'longitude', 'address', 'imageUrl', 'photos', 'status', 'createdAt', 'updatedAt']) &&
              isText(data.name, 200) &&
              data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
              data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
              isOptionalText(data.get('address', null), 1000) &&
              isOptionalText(data.get('imageUrl', null), 2000) &&
+             data.get('status', null) in [null, 'want'] &&
              data.get('photos', []) is list && data.get('photos', []).size() <= 12;
     }
 
     function isValidReview(data) {
-      return onlyTouches(['restaurantId', 'memberId', 'memberName', 'rating', 'feedback', 'createdAt', 'updatedAt']) &&
+      return onlyTouches(['restaurantId', 'memberId', 'memberName', 'rating', 'feedback', 'visitedAt', 'createdAt', 'updatedAt']) &&
              isText(data.restaurantId, 200) &&
              isText(data.memberId, 200) &&
              isText(data.memberName, 200) &&
              data.rating is number && data.rating >= 1 && data.rating <= 5 &&
+             (data.get('visitedAt', null) == null || data.visitedAt is timestamp) &&
              data.feedback is string && data.feedback.size() <= 5000;
     }
 

@@ -7,6 +7,7 @@ import {
   persistentMultipleTabManager,
   terminate,
 } from 'firebase/firestore';
+import { clearDrafts } from '../utils/drafts';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -44,6 +45,7 @@ export const db = initializeFirestore(
 
 /** Removes the family's data from this device. Firestore is unusable afterwards, so reload the page. */
 export const clearLocalData = async (): Promise<void> => {
+  clearDrafts();
   await terminate(db);
   await clearIndexedDbPersistence(db);
 };

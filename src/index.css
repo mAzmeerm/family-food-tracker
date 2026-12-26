@@ -67,6 +67,11 @@
     @apply mt-5 mb-1.5 block font-semibold;
   }
 
+  /* The page's main actions, always within reach. */
+  .action-bar {
+    @apply sticky bottom-0 z-30 flex gap-2.5 border-t border-hairline bg-white px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))];
+  }
+
   .avatar {
     @apply grid size-9 shrink-0 place-items-center rounded-full bg-peach font-bold text-[#8c2a03];
   }

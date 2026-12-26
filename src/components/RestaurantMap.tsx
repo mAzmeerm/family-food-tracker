@@ -74,5 +74,5 @@ export const RestaurantMap: React.FC<RestaurantMapProps> = ({ restaurants, selec
     }
   }, [viewKey, selectedId, embedded]);
 
-  return <div ref={containerRef} className={className} role="region" aria-label="Map" />;
+  return <div ref={containerRef} className={className} role="region" aria-label="Peta" />;
 };

@@ -3,14 +3,8 @@ import { Review } from '../types';
 import { Stars } from './Rating';
 import { formatDate } from '../utils/helpers';
 
-interface ReviewCardProps {
-  review: Review;
-  canEdit: boolean;
-  onEdit: (review: Review) => void;
-}
-
-export const ReviewCard: React.FC<ReviewCardProps> = ({ review, canEdit, onEdit }) => {
-  const name = review.memberName || 'Family';
+export const ReviewCard: React.FC<{ review: Review; onEdit: (review: Review) => void }> = ({ review, onEdit }) => {
+  const name = review.memberName || 'Keluarga';
 
   return (
     <li className="border-b border-hairline py-4">
@@ -20,18 +14,10 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({ review, canEdit, onEdit 
           <h3 className="truncate font-bold">{name}</h3>
           <Stars value={review.rating} />
         </div>
-        <button
-          type="button"
-          onClick={() => onEdit(review)}
-          disabled={!canEdit}
-          aria-label={`Edit review by ${name}`}
-          className="btn"
-        >
-          Edit
-        </button>
+        <button type="button" onClick={() => onEdit(review)} aria-label={`Edit review ${name}`} className="btn">Edit</button>
       </div>
       {review.feedback && <p className="mt-2 max-w-prose whitespace-pre-line break-words">{review.feedback}</p>}
-      <p className="mt-1 text-sm text-muted">{formatDate(review.createdAt)}</p>
+      <p className="mt-1 text-sm text-muted">{formatDate(review.visitedAt ?? review.createdAt)}</p>
     </li>
   );
 };

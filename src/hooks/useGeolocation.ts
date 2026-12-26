@@ -19,7 +19,7 @@ export const useGeolocation = () => {
   const getCurrentLocation = useCallback((): Promise<LocationCoordinates> => {
     return new Promise((resolve, reject) => {
       if (!navigator.geolocation) {
-        const errorMsg = 'Geolocation is not supported by your browser.';
+        const errorMsg = 'Browser ini tak menyokong lokasi.';
         setState({
           coordinates: null,
           loading: false,
@@ -48,20 +48,20 @@ export const useGeolocation = () => {
           resolve(coords);
         },
         (error) => {
-          let errorMsg = 'Unable to retrieve your location.';
+          let errorMsg = 'Lokasi kau tak dapat dicari.';
           let code: GeolocationState['errorCode'] = 'POSITION_UNAVAILABLE';
 
           switch (error.code) {
             case error.PERMISSION_DENIED:
-              errorMsg = 'Location permission was denied. Please allow location access in your browser settings or select manually on the map.';
+              errorMsg = 'Akses lokasi tak dibenarkan. Benarkan dalam tetapan browser untuk guna lokasi kau.';
               code = 'PERMISSION_DENIED';
               break;
             case error.POSITION_UNAVAILABLE:
-              errorMsg = 'Location information is currently unavailable. Please try again or select manually.';
+              errorMsg = 'Lokasi tak dapat dibaca sekarang. Cuba lagi sebentar lagi.';
               code = 'POSITION_UNAVAILABLE';
               break;
             case error.TIMEOUT:
-              errorMsg = 'Location request timed out. Please try again or select manually.';
+              errorMsg = 'Lokasi mengambil masa terlalu lama. Cuba lagi.';
               code = 'TIMEOUT';
               break;
           }

@@ -1,25 +1,28 @@
 import {
   collection,
   doc,
-  addDoc,
   updateDoc,
   deleteDoc,
   onSnapshot,
   serverTimestamp,
-  FirestoreError
+  Timestamp,
+  writeBatch,
+  FirestoreError,
+  SnapshotMetadata,
 } from 'firebase/firestore';
 import { db } from './firebase';
-import { Review } from '../types';
-import { toMillis } from '../utils/helpers';
+import { FamilyMember, Review } from '../types';
+import { visitMillis } from '../utils/helpers';
 
 const COLLECTION_NAME = 'reviews';
 
 export const subscribeToReviews = (
-  onData: (reviews: Review[]) => void,
+  onData: (reviews: Review[], metadata: SnapshotMetadata) => void,
   onError: (error: FirestoreError) => void
 ) =>
   onSnapshot(
     collection(db, COLLECTION_NAME),
+    { includeMetadataChanges: true },
     (snapshot) =>
       onData(
         snapshot.docs
@@ -32,82 +35,57 @@ export const subscribeToReviews = (
               memberName: data.memberName,
               rating: Number(data.rating),
               feedback: data.feedback || '',
+              visitedAt: data.visitedAt,
               createdAt: data.createdAt,
               updatedAt: data.updatedAt,
             };
           })
-          .sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt))
+          .sort((a, b) => visitMillis(b) - visitMillis(a)),
+        snapshot.metadata
       ),
     onError
   );
 
-export const addReview = async (
-  reviewData: Omit<Review, 'id' | 'createdAt' | 'updatedAt'>
-): Promise<Review> => {
-  try {
-    if (!reviewData.restaurantId) throw new Error('Restaurant ID is required.');
-    if (!reviewData.memberId) throw new Error('Reviewer is required.');
-    if (!reviewData.memberName) throw new Error('Reviewer name is required.');
-    if (!reviewData.rating || reviewData.rating < 1 || reviewData.rating > 5) {
-      throw new Error('Rating must be between 1 and 5 stars.');
-    }
+const checkRating = (rating: number) => {
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw new Error('Rating must be between 1 and 5 stars.');
+  return rating;
+};
 
-    const newDoc = {
-      restaurantId: reviewData.restaurantId,
-      memberId: reviewData.memberId,
-      memberName: reviewData.memberName.trim(),
-      rating: Math.round(reviewData.rating),
-      feedback: (reviewData.feedback || '').trim(),
+/** One visit, everyone's review, saved together. See addRestaurant for why nobody should wait for the promise. */
+export const addReviews = (
+  restaurantId: string,
+  visitedAt: Date,
+  entries: { member: FamilyMember; rating: number; feedback: string }[]
+): { id: string; saved: Promise<void> } => {
+  const batch = writeBatch(db);
+  const refs = entries.map(() => doc(collection(db, COLLECTION_NAME)));
+  entries.forEach(({ member, rating, feedback }, index) => {
+    batch.set(refs[index], {
+      restaurantId,
+      memberId: member.id,
+      memberName: member.name.trim(),
+      rating: checkRating(rating),
+      feedback: feedback.trim(),
+      visitedAt: Timestamp.fromDate(visitedAt),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
-    };
-
-    const docRef = await addDoc(collection(db, COLLECTION_NAME), newDoc);
-
-    return {
-      id: docRef.id,
-      ...newDoc,
-    };
-  } catch (error) {
-    console.error('Error adding review:', error);
-    throw error;
-  }
+    });
+  });
+  // All or nothing, so the first review stands for the whole visit.
+  return { id: refs[0].id, saved: batch.commit() };
 };
 
-export const updateReview = async (
+export const updateReview = (
   id: string,
-  reviewData: Partial<Omit<Review, 'id' | 'createdAt'>>
-): Promise<void> => {
-  try {
-    const updatePayload: Record<string, any> = {
-      updatedAt: serverTimestamp(),
-    };
+  data: { member: FamilyMember; rating: number; feedback: string; visitedAt?: Date }
+): Promise<void> =>
+  updateDoc(doc(db, COLLECTION_NAME, id), {
+    memberId: data.member.id,
+    memberName: data.member.name.trim(),
+    rating: checkRating(data.rating),
+    feedback: data.feedback.trim(),
+    ...(data.visitedAt && { visitedAt: Timestamp.fromDate(data.visitedAt) }),
+    updatedAt: serverTimestamp(),
+  });
 
-    if (reviewData.memberId) updatePayload.memberId = reviewData.memberId;
-    if (reviewData.memberName) updatePayload.memberName = reviewData.memberName.trim();
-    if (reviewData.rating !== undefined) {
-      if (reviewData.rating < 1 || reviewData.rating > 5) {
-        throw new Error('Rating must be between 1 and 5 stars.');
-      }
-      updatePayload.rating = Math.round(reviewData.rating);
-    }
-    if (reviewData.feedback !== undefined) {
-      updatePayload.feedback = reviewData.feedback.trim();
-    }
-
-    const docRef = doc(db, COLLECTION_NAME, id);
-    await updateDoc(docRef, updatePayload);
-  } catch (error) {
-    console.error('Error updating review:', error);
-    throw error;
-  }
-};
-
-export const deleteReview = async (id: string): Promise<void> => {
-  try {
-    await deleteDoc(doc(db, COLLECTION_NAME, id));
-  } catch (error) {
-    console.error('Error deleting review:', error);
-    throw error;
-  }
-};
+export const deleteReview = (id: string): Promise<void> => deleteDoc(doc(db, COLLECTION_NAME, id));
