@@ -12,10 +12,12 @@ const vite = await createServer({
 });
 after(() => vite.close());
 const {
-  photoUrl, parseLocation, getDirectionsUrl, calculateAverageRating,
+  photoUrl, parseLocation, findMapsLink, getDirectionsUrl, calculateAverageRating,
   latestByMember, describeFans, distanceKm, formatDistance, timeAgo, filterPlaces, suggestPlaces,
 } =
   await vite.ssrLoadModule('/src/utils/helpers.ts');
+
+const { GET } = await vite.ssrLoadModule('/api/maps-link.ts');
 
 test('photoUrl resizes Cloudinary photos only', () => {
   assert.equal(
@@ -40,6 +42,7 @@ test('parseLocation reads coordinates and full links', () => {
     'https://www.google.com/maps/place/X/@3.01,101.01,17z/data=!3m1!8m2!3d3.0738!4d101.5183',
     'https://www.google.com/maps/@3.0738,101.5183,17z',
     'https://www.google.com/maps/search/?api=1&query=3.0738%2C101.5183',
+    'https://www.google.com/maps/search/3.0738,+101.5183?entry=tts',
   ]) {
     assert.deepEqual(parseLocation(input), expected, input);
   }
@@ -49,6 +52,41 @@ test('parseLocation rejects what it cannot place', () => {
   for (const input of ['', 'https://maps.app.goo.gl/abc123', 'Jalan 3.5, 101', '93.1, 101.5', '%']) {
     assert.equal(parseLocation(input), null, input);
   }
+});
+
+test('findMapsLink finds the link beside a shop name', () => {
+  assert.equal(findMapsLink('Kedai Xhttps://maps.app.goo.gl/abc123?g_st=ac'), 'https://maps.app.goo.gl/abc123?g_st=ac');
+  assert.equal(findMapsLink('https://example.com/maps'), null);
+});
+
+test('maps-link finds the exact pin and never guesses', async (t) => {
+  const id = '0x31cc4966484efb9d:0xe1ea2a0fbf575298';
+  const phone = `https://maps.google.com?q=Kedai&ftid=${id}&entry=gps`;
+  const page = (pinId) => `x[["${pinId}","Kedai \\"X\\", KL",[3.143,101.6988],"1"]`;
+  const run = async (redirect, embed = '', link = 'https://maps.app.goo.gl/abc123?g_st=ic') => {
+    t.mock.method(globalThis, 'fetch', async (url) =>
+      /\/maps\/embed|output=embed/.test(url)
+        ? new Response(embed)
+        : new Response(null, { status: 302, headers: { location: redirect } }));
+    const response = await GET(new Request(`https://app.test/api/maps-link?${new URLSearchParams({ link })}`));
+    return (await response.json()).location;
+  };
+  const desktop = 'https://www.google.com/maps/place/X/@3.01,101.01,17z/data=!1s0x1:0x2!8m2!3d3.0738!4d101.5183';
+
+  assert.equal(await run(phone, page(id)), '3.143, 101.6988');
+  assert.equal(await run('', page(id), phone), '3.143, 101.6988');
+  assert.equal(await run(desktop), desktop);
+  const searched = 'https://www.google.com/search?kgmid=/g/11b&q=Kedai';
+  const share = 'https://share.google/abc123';
+  const branches = '[["1","2"],"/g/11a",null,[10000000,1000000000]],[["3","4"],"/g/11b",null,[29653470,1017202760]]';
+  assert.equal(await run(searched, branches, share), '2.9653470, 101.7202760');
+  assert.equal(await run(searched, branches.replace('11b', '11c'), share), null);
+  assert.equal(await run(phone, '["spotlit",null]'), null);
+  assert.equal(await run('https://example.com/?q=3.1,101.5'), null);
+
+  t.mock.method(console, 'error', () => {});
+  t.mock.method(globalThis, 'fetch', async () => { throw new Error('offline'); });
+  assert.equal((await GET(new Request('https://app.test/?link=https://maps.app.goo.gl/a'))).status, 502);
 });
 
 test('average ignores invalid ratings', () => {

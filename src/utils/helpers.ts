@@ -38,6 +38,7 @@ export const parseLocation = (text: string): LocationCoordinates | null => {
   const match =
     input.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) ??
     input.match(/[?&](?:q|query|ll|destination)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/) ??
+    input.match(/\/maps\/(?:search|place)\/(-?\d+\.\d+),[\s+]*(-?\d+\.\d+)/) ??
     input.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) ??
     input.match(/^\(?(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)\)?$/);
   if (!match) return null;
@@ -46,6 +47,10 @@ export const parseLocation = (text: string): LocationCoordinates | null => {
   const longitude = Number(match[2]);
   return Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 ? { latitude, longitude } : null;
 };
+
+/** Finds a Google Maps link that needs looking up, even when the shop's name was pasted with it. */
+export const findMapsLink = (text: string): string | null =>
+  text.match(/https:\/\/(?:maps\.app\.goo\.gl|share\.google|goo\.gl\/maps|(?:www\.|maps\.)?google\.com(?:\.my)?)[/?]\S+/)?.[0] ?? null;
 
 export const calculateAverageRating = (
   reviews: { rating: number }[]

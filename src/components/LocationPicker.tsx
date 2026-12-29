@@ -3,8 +3,8 @@ import L from 'leaflet';
 import { Loader2, LocateFixed } from 'lucide-react';
 import { LocationCoordinates } from '../types';
 import { useGeolocation } from '../hooks/useGeolocation';
-import { PlaceSuggestion, reverseGeocode, searchPlaces, searchPlacesOnce } from '../services/geocodingService';
-import { parseLocation } from '../utils/helpers';
+import { locateMapsLink, PlaceSuggestion, reverseGeocode, searchPlaces, searchPlacesOnce } from '../services/geocodingService';
+import { findMapsLink, parseLocation } from '../utils/helpers';
 import { createMap, pinIcon } from './leafletMap';
 import { t } from '../utils/settings';
 
@@ -24,6 +24,7 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({ initial, onPick 
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
   const lookupRef = useRef(0);
+  const pasteRef = useRef(0);
   const searchAbort = useRef(new AbortController());
   const photonDown = useRef(false);
   const onPickRef = useRef(onPick);
@@ -116,16 +117,25 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({ initial, onPick 
     placeMarker({ latitude: place.latitude, longitude: place.longitude }, CLOSE_ZOOM, place);
   };
 
-  const handlePaste = (text: string) => {
+  const handlePaste = async (text: string) => {
     setPasted(text);
-    const coords = parseLocation(text);
+    const paste = ++pasteRef.current;
+    const lookup = lookupRef.current;
+    let coords = parseLocation(text);
+    const link = coords ? null : findMapsLink(text);
+    if (link) {
+      setMessage(t('Mencari tempat dalam pautan…', 'Finding the place in the link…'));
+      coords = await locateMapsLink(link);
+      // The text or the pin may have changed while we were waiting.
+      if (paste !== pasteRef.current || lookup !== lookupRef.current) return;
+    }
     if (coords) {
       setMessage(t('Pin diletak di titik yang tepat.', 'Pin placed at the exact spot.'));
       placeMarker(coords, CLOSE_ZOOM);
-    } else if (/goo\.gl/.test(text)) {
-      setMessage(t('Pautan pendek tak dapat dibaca. Di Google Maps, tekan lama pada kedai itu, kemudian salin koordinatnya.', 'Short links can’t be read. In Google Maps, press and hold on the shop, then copy its coordinates.'));
+    } else if (link) {
+      setMessage(t('Tak jumpa tempat dalam pautan tu. Cuba lagi, atau di Google Maps, tekan lama pada kedai itu, kemudian salin koordinatnya.', 'Couldn’t find the place in that link. Try again, or in Google Maps, press and hold on the shop, then copy its coordinates.'));
     } else {
-      setMessage(text.trim() ? t('Tampal koordinat macam 3.07200, 101.50800, atau pautan penuh Google Maps.', 'Paste coordinates such as 3.07200, 101.50800, or a full Google Maps link.') : '');
+      setMessage(text.trim() ? t('Tampal koordinat macam 3.07200, 101.50800, atau pautan Google Maps.', 'Paste coordinates such as 3.07200, 101.50800, or a Google Maps link.') : '');
     }
   };
 
@@ -200,7 +210,7 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({ initial, onPick 
       <input
         id="place-paste"
         autoComplete="off"
-        placeholder="3.07200, 101.50800"
+        placeholder={t('Pautan atau koordinat', 'Link or coordinates')}
         value={pasted}
         onChange={(e) => handlePaste(e.target.value)}
         className="field"
