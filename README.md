@@ -69,7 +69,8 @@ If you change the map or search provider, also update the allowed hosts in `verc
 | `Missing Firebase environment variables` | `.env` is filled in, then restart Vite. On Vercel, check the environment variables and redeploy |
 | "Akaun ini tak boleh buka Jejak Makan" or "This account can’t open Jejak Makan" | The account's UID is in `firestore.rules`, and the rules are deployed to the right project |
 | A new place or review is refused after saving | Deploy the latest `firestore.rules` before the app |
-| A place cannot be found | Paste its coordinates or full link from Google Maps |
+| A place cannot be found | Paste its link or coordinates from Google Maps |
+| A pasted `maps.app.goo.gl` or `share.google` link is not read | It needs `api/maps-link.ts`, which runs on Vercel only. `npm run dev` and Firebase Hosting do not run it; paste coordinates there |
 
 <details>
 <summary>Firestore data structure</summary>

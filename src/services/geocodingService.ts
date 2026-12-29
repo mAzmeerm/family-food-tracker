@@ -1,4 +1,5 @@
 import { LocationCoordinates } from "../types";
+import { parseLocation } from "../utils/helpers";
 
 export interface ReverseGeocodeResult {
   address: string;
@@ -63,6 +64,25 @@ export const reverseGeocode = async (
     };
   } catch (error) {
     console.warn("Reverse geocoding error:", error);
+    return null;
+  }
+};
+
+/** The exact pin behind a Google Maps link that has no coordinates in it. See api/maps-link.ts. */
+export const locateMapsLink = async (
+  link: string,
+): Promise<LocationCoordinates | null> => {
+  try {
+    const response = await fetch(
+      `/api/maps-link?${new URLSearchParams({ link })}`,
+      { signal: AbortSignal.timeout(12000) },
+    );
+    if (!response.ok) {
+      throw new Error(`Maps link failed with status: ${response.status}`);
+    }
+    return parseLocation((await response.json()).location);
+  } catch (error) {
+    console.warn("Maps link error:", error);
     return null;
   }
 };
